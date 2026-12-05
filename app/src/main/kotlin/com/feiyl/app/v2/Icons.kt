@@ -103,6 +103,22 @@ object FeiylIcons {
         }
     }
 
+    val EmojiFace: ImageVector by lazy {
+        build("emoji_face") {
+            path(fill = null, stroke = ink, strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12f, 2.5f)
+                cubicTo(6.75f, 2.5f, 2.5f, 6.75f, 2.5f, 12f)
+                cubicTo(2.5f, 17.25f, 6.75f, 21.5f, 12f, 21.5f)
+                cubicTo(17.25f, 21.5f, 21.5f, 17.25f, 21.5f, 12f)
+                cubicTo(21.5f, 6.75f, 17.25f, 2.5f, 12f, 2.5f)
+                moveTo(8.5f, 9.5f); lineTo(8.5f, 9.6f)
+                moveTo(15.5f, 9.5f); lineTo(15.5f, 9.6f)
+                moveTo(8f, 14f); cubicTo(9f, 15.5f, 10.3f, 16.2f, 12f, 16.2f)
+                cubicTo(13.7f, 16.2f, 15f, 15.5f, 16f, 14f)
+            }
+        }
+    }
+
     val Mic: ImageVector by lazy {
         build("mic") {
             fillPath(
