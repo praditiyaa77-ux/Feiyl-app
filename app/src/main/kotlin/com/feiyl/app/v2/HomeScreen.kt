@@ -1,5 +1,6 @@
 package com.feiyl.app.v2
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -16,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
 
 private val tabs = listOf("Chats", "Kontak", "Pengaturan", "Profil")
 
@@ -64,7 +66,7 @@ fun HomeScreen(nav: Nav, me: User, theme: Int, onTheme: (Int) -> Unit) {
 
 private data class Entry(
     val screen: Screen, val kind: Int, val seed: String, val title: String,
-    val last: String, val time: Long, val unread: Boolean, val photo: String = ""
+    val last: String, val time: Long, val unread: Boolean, val photo: String = "", val chat: String = ""
 )
 
 @Composable
@@ -73,6 +75,19 @@ private fun ChatList(nav: Nav, me: User) {
     var rooms by remember { mutableStateOf<List<DocumentSnapshot>>(emptyList()) }
     var error by remember { mutableStateOf("") }
     var filter by remember { mutableIntStateOf(0) }
+    var archived by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var showArchive by remember { mutableStateOf(false) }
+    var menuFor by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val archive = db.collection("users").document(me.id).collection("archived")
+    BackHandler(enabled = showArchive) { showArchive = false }
+
+    DisposableEffect(me.id) {
+        val listener = archive.addSnapshotListener { snap, e ->
+            if (e != null) error = explain(e) else archived = snap?.documents?.map { it.id }?.toSet() ?: emptySet()
+        }
+        onDispose { listener.remove() }
+    }
 
     DisposableEffect(me.id) {
         val a = db.collection("chats").whereArrayContains("members", me.id).addSnapshotListener { snap, e ->
@@ -96,7 +111,7 @@ private fun ChatList(nav: Nav, me: User) {
             Entry(
                 Screen.Chat(doc.id, other), 1, other, user?.title ?: oldName ?: "...",
                 doc.getString("last") ?: "Belum ada pesan", updated,
-                lastFrom != null && lastFrom != me.id && updated > read, user?.photo ?: ""
+                lastFrom != null && lastFrom != me.id && updated > read, user?.photo ?: "", doc.id
             )
         )
     }
@@ -106,11 +121,13 @@ private fun ChatList(nav: Nav, me: User) {
             Entry(
                 Screen.Group(room.id), if (room.isChannel) 3 else 2, room.id, room.title,
                 doc.getString("last") ?: "${room.kind} dibuat",
-                doc.time("updatedAt")?.time ?: 0L, false, room.photo
+                doc.time("updatedAt")?.time ?: 0L, false, room.photo, room.id
             )
         )
     }
-    val shown = entries.filter { filter == 0 || it.kind == filter }.sortedByDescending { it.time }
+    val hidden = entries.count { it.chat in archived }
+    val shown = entries.filter { (it.chat in archived) == showArchive && (filter == 0 || it.kind == filter) }
+        .sortedByDescending { it.time }
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
@@ -119,15 +136,28 @@ private fun ChatList(nav: Nav, me: User) {
             }
         }
         if (error.isNotEmpty()) Hint(error)
-        if (shown.isEmpty()) Hint("Belum ada chat. Tekan + untuk mulai.")
+        if (showArchive) TextButton({ showArchive = false }) { Text("← Kembali dari Arsip") }
+        else if (hidden > 0) TextButton({ showArchive = true }, Modifier.padding(horizontal = 8.dp)) { Text("📦 Arsip ($hidden)") }
+        if (shown.isEmpty()) Hint(if (showArchive) "Arsip kosong" else "Belum ada chat. Tekan + untuk mulai.")
         LazyColumn(Modifier.fillMaxSize()) {
             items(shown, key = { it.kind.toString() + it.seed }) { e ->
                 val mark = when (e.kind) { 2 -> "👥 "; 3 -> "📢 "; else -> "" }
-                Row2(
-                    e.seed, e.title, mark + e.last, listTime(if (e.time == 0L) null else java.util.Date(e.time)), e.unread, e.photo,
-                    verifiedOf(if (e.kind == 1) e.seed else "")
-                ) {
-                    nav.go(e.screen)
+                Box {
+                    Row2(
+                        e.seed, e.title, mark + e.last, listTime(if (e.time == 0L) null else java.util.Date(e.time)), e.unread, e.photo,
+                        verifiedOf(if (e.kind == 1) e.seed else ""), onLongClick = { menuFor = e.chat }
+                    ) {
+                        nav.go(e.screen)
+                    }
+                    DropdownMenu(menuFor == e.chat, { menuFor = null }) {
+                        val isArchived = e.chat in archived
+                        DropdownMenuItem({ Text(if (isArchived) "Keluarkan dari arsip" else "Arsipkan") }, {
+                            menuFor = null
+                            val item = archive.document(e.chat)
+                            val task = if (isArchived) item.delete() else item.set(mapOf("at" to FieldValue.serverTimestamp()))
+                            task.addOnFailureListener { context.toast(explain(it)) }
+                        })
+                    }
                 }
             }
         }
@@ -211,7 +241,18 @@ private fun MyProfile(nav: Nav, me: User) {
         if (Media.pending > 0) LinearProgressIndicator(Modifier.fillMaxWidth())
         Avatar(me.id, me.title, 96.dp, me.photo, onClick = if (me.photo.isNotEmpty()) ({ viewPhoto = true }) else null)
         Spacer(Modifier.height(10.dp))
-        TitleWithBadge(me.title, verifiedOf(me.id), style = MaterialTheme.typography.headlineSmall, badge = 22.dp)
+        val verified = verifiedOf(me.id)
+        TitleWithBadge(me.title, verified, style = MaterialTheme.typography.headlineSmall, badge = 22.dp)
+        if (!verified && Verified.isOwnerAccount()) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                Verified.status.ifEmpty { "Centang biru admin belum aktif." },
+                color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall
+            )
+            Row {
+                TextButton({ Verified.claimIfOwner(context) }) { Text("Cek sekarang") }
+                TextButton({ Verified.resendMail(context) }) { Text("Kirim ulang email") }
+            }
+        }
         PhotoButtons(
             me.photo.isNotEmpty(), { Media.setUserPhoto(context, me.id, it) },
             { Media.saveUserPhoto(context, me.id, "") }
