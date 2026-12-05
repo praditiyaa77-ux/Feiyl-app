@@ -1,6 +1,8 @@
 package com.feiyl.app.v2
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +13,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -35,6 +40,18 @@ object Verified {
     private var mailSent = false
     private var claiming = false
 
+    /** Penjelasan kenapa centang owner belum muncul; ditampilkan di tab Profil. */
+    var status by mutableStateOf("")
+        private set
+
+    fun isOwnerAccount(): Boolean = auth.currentUser?.email?.lowercase() in OWNER_EMAILS
+
+    fun resendMail(context: Context) {
+        auth.currentUser?.sendEmailVerification()
+            ?.addOnSuccessListener { context.toast("Email verifikasi dikirim. Cek juga folder Spam.") }
+            ?.addOnFailureListener { context.toast(it.localizedMessage ?: "Gagal mengirim email") }
+    }
+
     fun load(uid: String) {
         if (uid.isEmpty()) return
         val now = System.currentTimeMillis()
@@ -56,6 +73,7 @@ object Verified {
         fetched.clear()
         mailSent = false
         claiming = false
+        status = ""
     }
 
     /**
@@ -67,35 +85,54 @@ object Verified {
         val email = user.email?.lowercase() ?: return
         if (email !in OWNER_EMAILS || cache[user.uid] == true || claiming) return
         claiming = true
-        db.collection("verified").document(user.uid).get().addOnSuccessListener { doc ->
-            if (doc.exists()) {
-                cache[user.uid] = true
-                claiming = false
-                return@addOnSuccessListener
+        status = "Memeriksa..."
+        db.collection("verified").document(user.uid).get()
+            .addOnSuccessListener { doc ->
+                if (doc.exists()) done(user.uid) else checkMail(context)
             }
-            user.reload().addOnCompleteListener {
-                val fresh = auth.currentUser
-                if (fresh == null) {
-                    claiming = false
-                } else if (!fresh.isEmailVerified) {
-                    claiming = false
-                    if (!mailSent) {
-                        mailSent = true
-                        fresh.sendEmailVerification()
-                        context.toast("Email owner belum terverifikasi. Buka link di email dari Firebase, lalu kembali ke app.")
-                    }
-                } else {
-                    // token baru supaya klaim email_verified ikut terbawa
-                    fresh.getIdToken(true).addOnCompleteListener {
-                        db.collection("verified").document(fresh.uid)
-                            .set(mapOf("role" to "owner", "at" to FieldValue.serverTimestamp()))
-                            .addOnSuccessListener { cache[fresh.uid] = true }
-                            .addOnFailureListener { context.toast(explain(it)) }
-                            .addOnCompleteListener { claiming = false }
-                    }
+            .addOnFailureListener { fail(explain(it)) }
+    }
+
+    private fun done(uid: String) {
+        cache[uid] = true
+        status = ""
+        claiming = false
+    }
+
+    private fun fail(message: String) {
+        status = message
+        claiming = false
+    }
+
+    private fun checkMail(context: Context) {
+        val user = auth.currentUser ?: return fail("Belum login")
+        user.reload().addOnCompleteListener { reloaded ->
+            val fresh = auth.currentUser
+            if (!reloaded.isSuccessful || fresh == null) fail("Gagal memeriksa akun. Cek koneksi.")
+            else if (!fresh.isEmailVerified) {
+                fail("Email belum diverifikasi. Buka link di email dari Firebase (cek folder Spam), lalu tekan Cek sekarang.")
+                if (!mailSent) {
+                    mailSent = true
+                    resendMail(context)
                 }
+            } else {
+                // token baru supaya klaim email_verified ikut terbawa
+                fresh.getIdToken(true)
+                    .addOnSuccessListener { write(fresh.uid, 1) }
+                    .addOnFailureListener { fail(it.localizedMessage ?: "Gagal memperbarui sesi") }
             }
-        }.addOnFailureListener { claiming = false }
+        }
+    }
+
+    private fun write(uid: String, retries: Int) {
+        db.collection("verified").document(uid)
+            .set(mapOf("role" to "owner", "at" to FieldValue.serverTimestamp()))
+            .addOnSuccessListener { done(uid) }
+            .addOnFailureListener {
+                // token baru kadang belum terpakai pada percobaan pertama
+                if (retries > 0) Handler(Looper.getMainLooper()).postDelayed({ write(uid, retries - 1) }, 3000)
+                else fail("Ditolak server. Pastikan firestore.rules terbaru sudah di-Publish.")
+            }
     }
 }
 
