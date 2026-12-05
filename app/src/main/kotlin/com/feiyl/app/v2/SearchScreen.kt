@@ -59,6 +59,14 @@ fun SearchScreen(nav: Nav, me: User) {
                 .addOnFailureListener { error = explain(it) }
         }
         // cari berdasarkan ID akun / ID group / ID channel
+        if (raw.all { it.isDigit() } && raw.length in 4..64) {
+            db.collection("accountIds").document(raw).get()
+                .addOnSuccessListener { doc ->
+                    val targetUid = doc.getString("uid")
+                    if (query == asked && targetUid != null) db.collection("users").document(targetUid).get()
+                        .addOnSuccessListener { if (query == asked && it.exists()) addUser(it.toUser()) }
+                }
+        }
         if (raw.length >= 18 && Regex("^[A-Za-z0-9]+$").matches(raw)) {
             db.collection("users").document(raw).get()
                 .addOnSuccessListener { if (query == asked && it.exists()) addUser(it.toUser()) }
