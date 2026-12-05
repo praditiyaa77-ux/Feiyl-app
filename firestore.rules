@@ -1,0 +1,37 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+
+    match /users/{uid} {
+      allow get: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /usernames/{name} {
+      allow get: if signedIn();
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+                    && name.matches('^[a-z0-9_]{3,20}$');
+    }
+
+    match /chats/{chatId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.members;
+      allow create: if signedIn()
+                    && request.resource.data.members.size() == 2
+                    && request.auth.uid in request.resource.data.members
+                    && chatId == request.resource.data.members[0] + '_' + request.resource.data.members[1];
+      allow update: if signedIn() && request.auth.uid in resource.data.members
+                    && request.resource.data.members == resource.data.members;
+
+      match /messages/{messageId} {
+        allow read: if signedIn()
+                    && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.members;
+        allow create: if signedIn()
+                    && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.members
+                    && request.resource.data.from == request.auth.uid
+                    && request.resource.data.text is string
+                    && request.resource.data.text.size() <= 4000;
+      }
+    }
+  }
+}
