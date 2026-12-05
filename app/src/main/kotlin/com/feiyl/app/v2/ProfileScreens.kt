@@ -1,6 +1,12 @@
 package com.feiyl.app.v2
 
+import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -18,6 +24,7 @@ fun ProfileScreen(nav: Nav, me: User, uid: String) {
     val context = LocalContext.current
     var user by remember { mutableStateOf(Users.cache[uid]) }
     var saved by remember { mutableStateOf(false) }
+    var viewPhoto by remember { mutableStateOf(false) }
     val contact = db.collection("users").document(me.id).collection("contacts").document(uid)
 
     DisposableEffect(uid) {
@@ -35,7 +42,7 @@ fun ProfileScreen(nav: Nav, me: User, uid: String) {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Avatar(uid, value.title, 96.dp)
+            Avatar(uid, value.title, 96.dp, value.photo, onClick = if (value.photo.isNotEmpty()) ({ viewPhoto = true }) else null)
             Spacer(Modifier.height(10.dp))
             Text(value.title, style = MaterialTheme.typography.headlineSmall)
             Text(statusText(value), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -55,6 +62,8 @@ fun ProfileScreen(nav: Nav, me: User, uid: String) {
             }
         }
     }
+    val shown = user
+    if (viewPhoto && shown != null && shown.photo.isNotEmpty()) ImageViewer(shown.photo) { viewPhoto = false }
 }
 
 @Composable
@@ -64,7 +73,16 @@ fun EditProfileScreen(nav: Nav, me: User) {
     var about by remember { mutableStateOf(me.about) }
     Column(Modifier.fillMaxSize()) {
         BackBar("Edit profil") { nav.back() }
+        if (Media.pending > 0) LinearProgressIndicator(Modifier.fillMaxWidth())
         Column(Modifier.padding(16.dp)) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Avatar(me.id, me.title, 96.dp, me.photo)
+                PhotoButtons(
+                    me.photo.isNotEmpty(), { Media.setUserPhoto(context, me.id, it) },
+                    { Media.saveUserPhoto(context, me.id, "") }
+                )
+            }
+            Spacer(Modifier.height(10.dp))
             OutlinedTextField(name, { name = it.take(40) }, Modifier.fillMaxWidth(), label = { Text("Nama") }, singleLine = true)
             Spacer(Modifier.height(10.dp))
             OutlinedTextField(about, { about = it.take(140) }, Modifier.fillMaxWidth(), label = { Text("Bio") }, maxLines = 4)
@@ -87,10 +105,22 @@ fun NewRoomScreen(nav: Nav, me: User, type: String) {
     var about by remember { mutableStateOf("") }
     var handle by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var photoUri by remember { mutableStateOf<Uri?>(null) }
 
     Column(Modifier.fillMaxSize()) {
         BackBar("$kind baru") { nav.back() }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                val picked = photoUri
+                if (picked == null) Avatar("new", title.ifBlank { kind }, 96.dp)
+                else AsyncImage(
+                    model = picked, contentDescription = null, contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(96.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)
+                )
+                PhotoButtons(picked != null, { photoUri = it }, { photoUri = null })
+            }
+            Spacer(Modifier.height(10.dp))
             OutlinedTextField(title, { title = it.take(64) }, Modifier.fillMaxWidth(), label = { Text("Nama $kind") }, singleLine = true)
             Spacer(Modifier.height(10.dp))
             OutlinedTextField(about, { about = it.take(255) }, Modifier.fillMaxWidth(), label = { Text("Deskripsi (opsional)") }, maxLines = 4)
@@ -111,22 +141,27 @@ fun NewRoomScreen(nav: Nav, me: User, type: String) {
                     return@Button
                 }
                 busy = true
-                val room = db.collection("rooms").document()
-                val batch = db.batch()
-                batch.set(
-                    room, mapOf(
+                fun create(photo: String) {
+                    val room = db.collection("rooms").document()
+                    val batch = db.batch()
+                    val data = mutableMapOf<String, Any>(
                         "type" to type, "title" to title.trim(), "about" to about.trim(), "username" to handle,
                         "owner" to me.id, "members" to listOf(me.id),
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
-                )
-                if (handle.isNotEmpty()) batch.set(db.collection("usernames").document(handle), mapOf("room" to room.id))
-                batch.commit()
-                    .addOnSuccessListener { nav.replace(Screen.Group(room.id)) }
-                    .addOnFailureListener {
-                        busy = false
-                        context.toast(if (handle.isEmpty()) explain(it) else "Username sudah dipakai atau rules belum dipasang")
-                    }
+                    if (photo.isNotEmpty()) data["photo"] = photo
+                    batch.set(room, data)
+                    if (handle.isNotEmpty()) batch.set(db.collection("usernames").document(handle), mapOf("room" to room.id))
+                    batch.commit()
+                        .addOnSuccessListener { nav.replace(Screen.Group(room.id)) }
+                        .addOnFailureListener {
+                            busy = false
+                            context.toast(if (handle.isEmpty()) explain(it) else "Username sudah dipakai atau rules belum dipasang")
+                        }
+                }
+                val picked = photoUri
+                if (picked == null) create("")
+                else Media.uploadAvatar(context, picked, onFail = { busy = false }) { create(it) }
             }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Buat") }
         }
     }
@@ -138,6 +173,7 @@ fun RoomInfoScreen(nav: Nav, me: User, roomId: String) {
     val state = roomOf(roomId, me.id)
     var adding by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<String?>(null) }
+    var viewPhoto by remember { mutableStateOf(false) }
     var newMember by remember { mutableStateOf("") }
     val reference = db.collection("rooms").document(roomId)
 
@@ -155,10 +191,15 @@ fun RoomInfoScreen(nav: Nav, me: User, roomId: String) {
         LazyColumn(Modifier.fillMaxSize()) {
             item {
                 Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Avatar(room.id, room.title, 96.dp)
+                    if (Media.pending > 0) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Avatar(room.id, room.title, 96.dp, room.photo, onClick = if (room.photo.isNotEmpty()) ({ viewPhoto = true }) else null)
                     Spacer(Modifier.height(10.dp))
                     Text(room.title, style = MaterialTheme.typography.headlineSmall)
                     Text("${room.kind} · ${room.countLabel}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (owner) PhotoButtons(
+                        room.photo.isNotEmpty(), { Media.setRoomPhoto(context, roomId, it) },
+                        { Media.saveRoomPhoto(context, roomId, "") }
+                    )
                     Spacer(Modifier.height(12.dp))
                     if (room.about.isNotEmpty()) InfoItem("Deskripsi", room.about, null)
                     if (room.username.isNotEmpty()) InfoItem("Username", "@" + room.username) { context.copy("Username", "@" + room.username) }
@@ -173,13 +214,15 @@ fun RoomInfoScreen(nav: Nav, me: User, roomId: String) {
             }
             items(visibleMembers, key = { it }) { id ->
                 val user = userOf(id)
-                Row2(id, user?.title ?: "...", if (user == null) "" else "@" + user.username, if (id == room.owner) "pemilik" else "") {
+                Row2(id, user?.title ?: "...", if (user == null) "" else "@" + user.username, if (id == room.owner) "pemilik" else "", photo = user?.photo ?: "") {
                     if (owner && id != me.id) removing = id else nav.go(Screen.Profile(id))
                 }
             }
         }
         }
     }
+
+    state.room?.let { r -> if (viewPhoto && r.photo.isNotEmpty()) ImageViewer(r.photo) { viewPhoto = false } }
 
     if (adding) AlertDialog(
         onDismissRequest = { adding = false },
