@@ -12,19 +12,30 @@ android {
         applicationId 'com.feiyl.app'
         minSdk 24
         targetSdk 34
-        versionCode 3
-        versionName '2.1'
+        versionCode 4
+        versionName '2.2'
     }
+    // Kunci tanda tangan TIDAK lagi ditulis di source. Password dibaca dari environment (GitHub Secrets)
+    // atau ~/.gradle/gradle.properties. File feiyl.keystore juga tidak ikut repo (lihat .gitignore).
+    // Tanpa keduanya build tetap jalan memakai debug key bawaan Android, tapi APK-nya tidak bisa
+    // menimpa instalasi lama (tanda tangan beda).
+    def keystoreFile = file('feiyl.keystore')
+    def keystorePass = System.getenv('FEIYL_KEYSTORE_PASSWORD') ?: project.findProperty('FEIYL_KEYSTORE_PASSWORD')
+    def keyPass = System.getenv('FEIYL_KEY_PASSWORD') ?: project.findProperty('FEIYL_KEY_PASSWORD') ?: keystorePass
+    def canSign = keystoreFile.exists() && keystorePass
+    if (!canSign) logger.warn('PERINGATAN: feiyl.keystore / FEIYL_KEYSTORE_PASSWORD tidak ada, memakai debug key bawaan.')
     signingConfigs {
-        feiyl {
-            storeFile file('feiyl.keystore')
-            storePassword '3561dec0036fd2e1d3aab0d7'
-            keyAlias 'feiyl'
-            keyPassword '3561dec0036fd2e1d3aab0d7'
+        if (canSign) {
+            feiyl {
+                storeFile keystoreFile
+                storePassword keystorePass
+                keyAlias 'feiyl'
+                keyPassword keyPass
+            }
         }
     }
     buildTypes {
-        debug { signingConfig signingConfigs.feiyl }
+        debug { if (canSign) signingConfig signingConfigs.feiyl }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -46,6 +57,7 @@ dependencies {
     implementation platform('androidx.compose:compose-bom:2024.12.01')
     implementation 'androidx.compose.ui:ui'
     implementation 'androidx.compose.foundation:foundation'
+    implementation 'androidx.compose.animation:animation'
     implementation 'androidx.compose.material3:material3'
     implementation 'androidx.compose.material:material-icons-core'
     implementation 'androidx.activity:activity-compose:1.9.3'
