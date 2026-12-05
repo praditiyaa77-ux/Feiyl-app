@@ -1,0 +1,115 @@
+package com.feiyl.app.v2
+
+import android.app.Activity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+
+val Blue = Color(0xFF2F8CFF)
+
+private val Light = lightColorScheme(
+    primary = Blue, onPrimary = Color.White, primaryContainer = Color(0xFFD8E9FF), onPrimaryContainer = Color(0xFF001D36),
+    secondaryContainer = Color(0xFFD8E9FF), background = Color.White, surface = Color.White,
+    surfaceVariant = Color(0xFFF0F2F5), onSurfaceVariant = Color(0xFF6B7280), surfaceContainer = Color(0xFFF7F8FA)
+)
+
+private val Dark = darkColorScheme(
+    primary = Color(0xFF5AA7FF), onPrimary = Color(0xFF00213F), primaryContainer = Color(0xFF214D7A), onPrimaryContainer = Color.White,
+    secondaryContainer = Color(0xFF214D7A), background = Color(0xFF0F1621), surface = Color(0xFF0F1621),
+    surfaceVariant = Color(0xFF1C2733), onSurfaceVariant = Color(0xFF93A1B1), surfaceContainer = Color(0xFF17212B)
+)
+
+/** mode: 0 ikut sistem, 1 terang, 2 gelap */
+@Composable
+fun FeiylTheme(mode: Int, content: @Composable () -> Unit) {
+    val dark = when (mode) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
+    val colors = if (dark) Dark else Light
+    val view = LocalView.current
+    SideEffect {
+        val window = (view.context as Activity).window
+        window.statusBarColor = colors.surface.toArgb()
+        window.navigationBarColor = colors.surfaceContainer.toArgb()
+        val insets = WindowCompat.getInsetsController(window, view)
+        insets.isAppearanceLightStatusBars = !dark
+        insets.isAppearanceLightNavigationBars = !dark
+    }
+    MaterialTheme(colorScheme = colors) { Surface(Modifier.fillMaxSize(), content = content) }
+}
+
+private val avatarColors = listOf(
+    Color(0xFFE17076), Color(0xFF7BC862), Color(0xFFE5A64E), Color(0xFF65AADD),
+    Color(0xFFA695E7), Color(0xFFEE7AAE), Color(0xFF6EC9CB)
+)
+
+@Composable
+fun Avatar(seed: String, title: String, size: Dp = 52.dp) {
+    Box(
+        Modifier.size(size).clip(CircleShape).background(avatarColors[(seed.hashCode() and 0x7fffffff) % avatarColors.size]),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            title.trim().take(1).uppercase().ifEmpty { "?" },
+            color = Color.White, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.42f).sp
+        )
+    }
+}
+
+@Composable
+fun BackBar(title: String, onBack: () -> Unit) {
+    TopAppBar(
+        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        navigationIcon = {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali") }
+        }
+    )
+}
+
+@Composable
+fun Row2(
+    seed: String, title: String, subtitle: String, trailing: String = "",
+    unread: Boolean = false, onClick: () -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Avatar(seed, title.removePrefix("@"))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (subtitle.isNotEmpty()) Text(
+                subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            if (trailing.isNotEmpty()) Text(trailing, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+            if (unread) Box(Modifier.padding(top = 6.dp).size(11.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+        }
+    }
+}
+
+@Composable
+fun Hint(text: String) {
+    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
