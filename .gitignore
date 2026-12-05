@@ -1,0 +1,16 @@
+# Rahasia: JANGAN di-commit
+*.keystore
+*.jks
+keystore.properties
+local.properties
+google-services.json
+.env
+
+# Hasil build / IDE
+build/
+.gradle/
+.idea/
+*.apk
+
+# Diunduh otomatis oleh tools/fetch-openmoji.sh (CC BY-SA 4.0), tidak perlu di-commit
+app/src/main/assets/openmoji/
