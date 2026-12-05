@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import coil.compose.AsyncImage
@@ -56,7 +57,16 @@ fun FeiylTheme(mode: Int, content: @Composable () -> Unit) {
         insets.isAppearanceLightStatusBars = !dark
         insets.isAppearanceLightNavigationBars = !dark
     }
-    MaterialTheme(colorScheme = colors) { Surface(Modifier.fillMaxSize(), content = content) }
+    MaterialTheme(
+        colorScheme = colors,
+        shapes = Shapes(
+            extraSmall = RoundedCornerShape(9.dp),
+            small = RoundedCornerShape(13.dp),
+            medium = RoundedCornerShape(18.dp),
+            large = RoundedCornerShape(24.dp),
+            extraLarge = RoundedCornerShape(30.dp)
+        )
+    ) { Surface(Modifier.fillMaxSize(), content = content) }
 }
 
 private val avatarColors = listOf(
