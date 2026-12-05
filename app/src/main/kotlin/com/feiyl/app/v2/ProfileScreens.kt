@@ -44,7 +44,9 @@ fun ProfileScreen(nav: Nav, me: User, uid: String) {
         ) {
             Avatar(uid, value.title, 96.dp, value.photo, onClick = if (value.photo.isNotEmpty()) ({ viewPhoto = true }) else null)
             Spacer(Modifier.height(10.dp))
-            Text(value.title, style = MaterialTheme.typography.headlineSmall)
+            TitleWithBadge(
+                value.title, verifiedOf(uid), style = MaterialTheme.typography.headlineSmall, badge = 22.dp
+            )
             Text(statusText(value), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
             InfoItem("Username", "@" + value.username) { context.copy("Username", "@" + value.username) }
@@ -204,9 +206,29 @@ fun RoomInfoScreen(nav: Nav, me: User, roomId: String) {
                     if (room.about.isNotEmpty()) InfoItem("Deskripsi", room.about, null)
                     if (room.username.isNotEmpty()) InfoItem("Username", "@" + room.username) { context.copy("Username", "@" + room.username) }
                     InfoItem("ID ${room.kind} (ketuk untuk salin)", room.id) { context.copy("ID", room.id) }
+                    // pemilik selalu terlihat, termasuk oleh subscriber channel
+                    val ownerUser = userOf(room.owner)
+                    Row2(
+                        room.owner, ownerUser?.title ?: "...", if (ownerUser == null) "" else "@" + ownerUser.username,
+                        "pemilik", photo = ownerUser?.photo ?: "", verified = verifiedOf(room.owner)
+                    ) { nav.go(Screen.Profile(room.owner)) }
+                    if (owner && !room.isChannel) Row(
+                        Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Anggota boleh pin pesan")
+                            Text(
+                                "Admin dan pemilik selalu boleh", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(room.pinMembers, { on ->
+                            reference.update("pinMembers", on).addOnFailureListener { context.toast(explain(it)) }
+                        })
+                    }
                     if (owner) Button({ adding = true }, Modifier.fillMaxWidth()) { Text("Tambah anggota") }
                     if (member && !owner) OutlinedButton({
-                        reference.update("members", FieldValue.arrayRemove(me.id))
+                        reference.update("members", FieldValue.arrayRemove(me.id), "admins", FieldValue.arrayRemove(me.id))
                             .addOnSuccessListener { nav.reset() }
                             .addOnFailureListener { context.toast(explain(it)) }
                     }, Modifier.fillMaxWidth()) { Text("Keluar dari ${room.kind}") }
@@ -214,7 +236,11 @@ fun RoomInfoScreen(nav: Nav, me: User, roomId: String) {
             }
             items(visibleMembers, key = { it }) { id ->
                 val user = userOf(id)
-                Row2(id, user?.title ?: "...", if (user == null) "" else "@" + user.username, if (id == room.owner) "pemilik" else "", photo = user?.photo ?: "") {
+                val role = when { id == room.owner -> "pemilik"; id in room.admins -> "admin"; else -> "" }
+                Row2(
+                    id, user?.title ?: "...", if (user == null) "" else "@" + user.username, role,
+                    photo = user?.photo ?: "", verified = verifiedOf(id)
+                ) {
                     if (owner && id != me.id) removing = id else nav.go(Screen.Profile(id))
                 }
             }
@@ -250,10 +276,21 @@ fun RoomInfoScreen(nav: Nav, me: User, roomId: String) {
         AlertDialog(
             onDismissRequest = { removing = null },
             title = { Text(Users.cache[id]?.title ?: "Anggota") },
-            text = { Text("Keluarkan anggota ini?") },
+            text = {
+                Column {
+                    Text("Keluarkan anggota ini?")
+                    val isAdmin = id in (state.room?.admins ?: emptyList())
+                    TextButton({
+                        reference.update("admins", if (isAdmin) FieldValue.arrayRemove(id) else FieldValue.arrayUnion(id))
+                            .addOnFailureListener { context.toast(explain(it)) }
+                        removing = null
+                    }) { Text(if (isAdmin) "Cabut admin" else "Jadikan admin") }
+                }
+            },
             confirmButton = {
                 TextButton({
-                    reference.update("members", FieldValue.arrayRemove(id)).addOnFailureListener { context.toast(explain(it)) }
+                    reference.update("members", FieldValue.arrayRemove(id), "admins", FieldValue.arrayRemove(id))
+                        .addOnFailureListener { context.toast(explain(it)) }
                     removing = null
                 }) { Text("Keluarkan") }
             },
