@@ -108,7 +108,7 @@ fun BackBar(title: String, onBack: () -> Unit) {
 fun Row2(
     seed: String, title: String, subtitle: String, trailing: String = "",
     unread: Boolean = false, photo: String = "", verified: Boolean = false,
-    onLongClick: (() -> Unit)? = null, onClick: () -> Unit
+    onLongClick: (() -> Unit)? = null, tags: List<String> = emptyList(), onClick: () -> Unit
 ) {
     Row(
         Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick)
@@ -119,6 +119,7 @@ fun Row2(
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             TitleWithBadge(title, verified, fontWeight = FontWeight.SemiBold)
+            TagBadges(tags)
             if (subtitle.isNotEmpty()) EmojiText(
                 subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis
