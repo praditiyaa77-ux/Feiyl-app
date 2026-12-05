@@ -33,3 +33,13 @@ dan set `FEIYL_KEYSTORE_PASSWORD` di `~/.gradle/gradle.properties`.
 Siapa pun yang pernah melihat repo/zip lama bisa menandatangani APK dengan identitas yang sama.
 Kalau repo pernah publik, buat keystore baru kapan pun siap. Konsekuensi: pengguna harus uninstall dan
 install ulang (akun, chat, dan media aman karena ada di Firebase/server; hanya pengaturan lokal yang hilang).
+
+
+## Tag Manager v2.5
+1. Publish file `firestore.rules` terbaru ke Firebase Console > Firestore Database > Rules.
+2. Login menggunakan salah satu dari tiga email owner yang tercantum pada `Config.kt`, dan pastikan email Firebase sudah diverifikasi.
+3. Buka tab Pengaturan > Tag Manager.
+4. Pilih Pengguna atau Channel, cari dengan username atau ID, centang tag, lalu tekan Simpan tag.
+5. Tag yang tersedia: FAKE (merah), SCAM (oranye), AUTHOR (biru). Tag akun dan channel disimpan terpisah.
+
+Penting: jangan hanya memperbarui APK. Firestore Rules terbaru wajib dipublish agar perubahan tag aman dan berfungsi. Backend media `feiyl-server-v2.3` tidak perlu diubah untuk fitur ini.
