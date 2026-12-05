@@ -1,6 +1,14 @@
 package com.feiyl.app.v2
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Delete
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -52,12 +60,14 @@ private fun messagesOf(collection: String, id: String): Messages {
 }
 
 @Composable
-private fun ChatHeader(seed: String, title: String, subtitle: String, onBack: () -> Unit, onClick: () -> Unit) {
+private fun ChatHeader(
+    seed: String, title: String, subtitle: String, photo: String, onBack: () -> Unit, onClick: () -> Unit
+) {
     TopAppBar(
         navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali") } },
         title = {
             Row(Modifier.fillMaxWidth().clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
-                Avatar(seed, title, 40.dp)
+                Avatar(seed, title, 40.dp, photo)
                 Spacer(Modifier.width(10.dp))
                 Column {
                     Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -75,6 +85,10 @@ private fun MessageList(
     val context = LocalContext.current
     val state = rememberLazyListState()
     val newest = messages.docs.firstOrNull()
+    var viewImage by remember { mutableStateOf<String?>(null) }
+    var viewVideo by remember { mutableStateOf<String?>(null) }
+    DisposableEffect(Unit) { onDispose { VoicePlayer.stop() } }
+    LaunchedEffect(foreground.value) { if (!foreground.value) VoicePlayer.stop() }
     LaunchedEffect(newest?.id) {
         if (newest != null && (state.firstVisibleItemIndex <= 2 || newest.getString("from") == me)) state.scrollToItem(0)
     }
@@ -85,6 +99,12 @@ private fun MessageList(
             items(messages.docs, key = { it.id }) { doc ->
                 val from = doc.getString("from") ?: ""
                 val text = doc.getString("text") ?: ""
+                val type = doc.getString("type") ?: "text"
+                val media = doc.getString("media") ?: ""
+                val thumb = doc.getString("thumb") ?: ""
+                val dur = (doc.getLong("dur") ?: 0L).toInt()
+                val w = (doc.getLong("w") ?: 0L).toInt()
+                val h = (doc.getLong("h") ?: 0L).toInt()
                 val mine = from == me
                 val at = doc.time("at")
                 var meta = clock(at)
@@ -99,41 +119,130 @@ private fun MessageList(
                         Modifier.widthIn(max = 300.dp)
                             .clip(RoundedCornerShape(18.dp, 18.dp, if (mine) 4.dp else 18.dp, if (mine) 18.dp else 4.dp))
                             .background(bubble)
-                            .combinedClickable(onClick = {}, onLongClick = { context.copy("Pesan", text) })
+                            .combinedClickable(onClick = {}, onLongClick = { if (text.isNotEmpty()) context.copy("Pesan", text) })
                             .padding(horizontal = 13.dp, vertical = 8.dp)
                     ) {
                         if (showSender && !mine) {
                             val sender = userOf(from)
                             Text(sender?.title ?: "...", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                         }
-                        Text(text)
+                        when {
+                            type == "image" && media.isNotEmpty() -> ImageBody(media, w, h) { viewImage = media }
+                            type == "video" && media.isNotEmpty() -> VideoBody(thumb, w, h, dur) { viewVideo = media }
+                            type == "voice" && media.isNotEmpty() -> VoiceBody(media, dur)
+                            else -> Text(text)
+                        }
                         Text(meta, Modifier.align(Alignment.End), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
         }
+        viewImage?.let { ImageViewer(it) { viewImage = null } }
+        viewVideo?.let { VideoViewer(it) { viewVideo = null } }
     }
 }
 
 @Composable
-private fun Composer(onSend: (String) -> Unit) {
+private fun Composer(target: Dest) {
     val context = LocalContext.current
     var text by remember { mutableStateOf("") }
+    var attach by remember { mutableStateOf(false) }
+    var recording by remember { mutableStateOf(false) }
+    var seconds by remember { mutableIntStateOf(0) }
+    val recorder = remember { VoiceRecorder(context) }
+    DisposableEffect(Unit) { onDispose { recorder.cancel() } }
+
+    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) Media.sendImage(context, target, uri)
+    }
+    val pickVideo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) Media.sendVideo(context, target, uri)
+    }
+
+    fun begin() {
+        if (recorder.start()) {
+            seconds = 0
+            recording = true
+        } else context.toast("Mikrofon tidak bisa dipakai")
+    }
+
+    fun finishRecording(send: Boolean) {
+        recording = false
+        if (!send) {
+            recorder.cancel()
+            return
+        }
+        val result = recorder.finish()
+        if (result == null) context.toast("Rekaman terlalu singkat")
+        else Media.sendVoice(context, target, result.first, result.second)
+    }
+
+    val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) begin() else context.toast("Izin mikrofon dibutuhkan untuk pesan suara")
+    }
+
+    // batas 5 menit per pesan suara
+    LaunchedEffect(recording) {
+        while (recording) {
+            delay(1000)
+            seconds++
+            if (seconds >= 300) {
+                finishRecording(true)
+                break
+            }
+        }
+    }
+
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-        Row(Modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.Bottom) {
-            TextField(
-                text, { text = it }, Modifier.weight(1f).clip(RoundedCornerShape(24.dp)),
-                placeholder = { Text("Pesan") }, maxLines = 4,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
-            )
-            IconButton({
-                val value = text.trim()
-                if (value.length > 4000) context.toast("Pesan terlalu panjang")
-                else if (value.isNotEmpty()) {
-                    onSend(value)
-                    text = ""
+        Column {
+            if (Media.pending > 0) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (recording) {
+                Row(Modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton({ finishRecording(false) }) {
+                        Icon(Icons.Filled.Delete, "Batal", tint = MaterialTheme.colorScheme.error)
+                    }
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.error))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Merekam  " + mmss(seconds), Modifier.weight(1f))
+                    IconButton({ finishRecording(true) }) {
+                        Icon(Icons.AutoMirrored.Filled.Send, "Kirim", tint = MaterialTheme.colorScheme.primary)
+                    }
                 }
-            }) { Icon(Icons.AutoMirrored.Filled.Send, "Kirim", tint = MaterialTheme.colorScheme.primary) }
+            } else {
+                Row(Modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.Bottom) {
+                    Box {
+                        IconButton({ attach = true }) { Text("📎", fontSize = 20.sp) }
+                        DropdownMenu(attach, { attach = false }) {
+                            DropdownMenuItem({ Text("Foto") }, {
+                                attach = false
+                                pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            })
+                            DropdownMenuItem({ Text("Video") }, {
+                                attach = false
+                                pickVideo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+                            })
+                        }
+                    }
+                    TextField(
+                        text, { text = it }, Modifier.weight(1f).clip(RoundedCornerShape(24.dp)),
+                        placeholder = { Text("Pesan") }, maxLines = 4,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
+                    )
+                    if (text.isBlank()) IconButton({
+                        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                            PackageManager.PERMISSION_GRANTED
+                        if (granted) begin() else askMic.launch(Manifest.permission.RECORD_AUDIO)
+                    }) { Text("🎤", fontSize = 20.sp) }
+                    else IconButton({
+                        val value = text.trim()
+                        if (value.length > 4000) context.toast("Pesan terlalu panjang")
+                        else if (value.isNotEmpty()) {
+                            sendMessage(context, target.collection, target.id, target.uid, value)
+                            text = ""
+                        }
+                    }) { Icon(Icons.AutoMirrored.Filled.Send, "Kirim", tint = MaterialTheme.colorScheme.primary) }
+                }
+            }
         }
     }
 }
@@ -176,9 +285,9 @@ fun PrivateChatScreen(nav: Nav, me: User, chatId: String, other: String) {
 
     Column(Modifier.fillMaxSize()) {
         val status = if (tick >= 0) statusText(partner) else ""
-        ChatHeader(other, partner?.title ?: "...", status, { nav.back() }) { nav.go(Screen.Profile(other)) }
+        ChatHeader(other, partner?.title ?: "...", status, partner?.photo ?: "", { nav.back() }) { nav.go(Screen.Profile(other)) }
         MessageList(Modifier.weight(1f).fillMaxWidth(), messages, me.id, false, otherRead)
-        Composer { sendMessage(context, "chats", chatId, me.id, it) }
+        Composer(Dest("chats", chatId, me.id))
     }
 }
 
@@ -218,11 +327,11 @@ fun RoomScreen(nav: Nav, me: User, roomId: String) {
             BackBar("") { nav.back() }
             Hint(state.error.ifEmpty { "Memuat..." })
         } else {
-        ChatHeader(room.id, room.title, room.countLabel, { nav.back() }) { nav.go(Screen.RoomInfo(roomId)) }
+        ChatHeader(room.id, room.title, room.countLabel, room.photo, { nav.back() }) { nav.go(Screen.RoomInfo(roomId)) }
         if (state.confirmedMember) {
             val messages = messagesOf("rooms", roomId)
             MessageList(Modifier.weight(1f).fillMaxWidth(), messages, me.id, !room.isChannel, null)
-            if (!room.isChannel || room.owner == me.id) Composer { sendMessage(context, "rooms", roomId, me.id, it) }
+            if (!room.isChannel || room.owner == me.id) Composer(Dest("rooms", roomId, me.id))
             else Hint("Cuma pemilik channel yang bisa kirim")
         } else {
             Box(Modifier.weight(1f).fillMaxWidth()) {
