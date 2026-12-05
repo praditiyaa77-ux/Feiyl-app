@@ -1,0 +1,205 @@
+package com.feiyl.app.v2
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentSnapshot
+
+private val tabs = listOf("Chats", "Kontak", "Pengaturan", "Profil")
+
+@Composable
+fun HomeScreen(nav: Nav, me: User, theme: Int, onTheme: (Int) -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(if (nav.tab == 0) "Feiyl" else tabs[nav.tab]) },
+                actions = { IconButton({ nav.go(Screen.Search) }) { Icon(Icons.Filled.Search, "Cari") } }
+            )
+        },
+        bottomBar = {
+            NavigationBar {
+                val icons = listOf(Icons.Filled.Email, Icons.Filled.Person, Icons.Filled.Settings, Icons.Filled.AccountCircle)
+                tabs.forEachIndexed { index, label ->
+                    NavigationBarItem(
+                        selected = nav.tab == index, onClick = { nav.tab = index },
+                        icon = { Icon(icons[index], label) }, label = { Text(label) }
+                    )
+                }
+            }
+        },
+        floatingActionButton = {
+            if (nav.tab == 0) Box {
+                FloatingActionButton({ menu = true }) { Icon(Icons.Filled.Add, "Baru") }
+                DropdownMenu(menu, { menu = false }) {
+                    DropdownMenuItem({ Text("Chat baru") }, { menu = false; nav.go(Screen.Search) })
+                    DropdownMenuItem({ Text("Group baru") }, { menu = false; nav.go(Screen.NewRoom("group")) })
+                    DropdownMenuItem({ Text("Channel baru") }, { menu = false; nav.go(Screen.NewRoom("channel")) })
+                }
+            }
+        }
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            when (nav.tab) {
+                0 -> ChatList(nav, me)
+                1 -> Contacts(nav, me)
+                2 -> SettingsTab(theme, onTheme)
+                else -> MyProfile(nav, me)
+            }
+        }
+    }
+}
+
+private data class Entry(
+    val screen: Screen, val kind: Int, val seed: String, val title: String,
+    val last: String, val time: Long, val unread: Boolean
+)
+
+@Composable
+private fun ChatList(nav: Nav, me: User) {
+    var chats by remember { mutableStateOf<List<DocumentSnapshot>>(emptyList()) }
+    var rooms by remember { mutableStateOf<List<DocumentSnapshot>>(emptyList()) }
+    var error by remember { mutableStateOf("") }
+    var filter by remember { mutableIntStateOf(0) }
+
+    DisposableEffect(me.id) {
+        val a = db.collection("chats").whereArrayContains("members", me.id).addSnapshotListener { snap, e ->
+            if (e != null) error = explain(e) else chats = snap?.documents ?: emptyList()
+        }
+        val b = db.collection("rooms").whereArrayContains("members", me.id).addSnapshotListener { snap, e ->
+            if (e != null) error = explain(e) else rooms = snap?.documents ?: emptyList()
+        }
+        onDispose { a.remove(); b.remove() }
+    }
+
+    val entries = mutableListOf<Entry>()
+    for (doc in chats) {
+        val other = doc.stringList("members").firstOrNull { it != me.id } ?: continue
+        val user = userOf(other)
+        val oldName = (doc.get("names") as? Map<*, *>)?.get(other) as? String
+        val updated = doc.time("updatedAt")?.time ?: 0L
+        val read = ((doc.get("read") as? Map<*, *>)?.get(me.id) as? Timestamp).millis()
+        val lastFrom = doc.getString("lastFrom")
+        entries.add(
+            Entry(
+                Screen.Chat(doc.id, other), 1, other, user?.title ?: oldName ?: "...",
+                doc.getString("last") ?: "Belum ada pesan", updated,
+                lastFrom != null && lastFrom != me.id && updated > read
+            )
+        )
+    }
+    for (doc in rooms) {
+        val room = doc.toRoom()
+        entries.add(
+            Entry(
+                Screen.Group(room.id), if (room.isChannel) 3 else 2, room.id, room.title,
+                doc.getString("last") ?: "${room.kind} dibuat",
+                doc.time("updatedAt")?.time ?: 0L, false
+            )
+        )
+    }
+    val shown = entries.filter { filter == 0 || it.kind == filter }.sortedByDescending { it.time }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
+            listOf("Semua", "Pribadi", "Group", "Channel").forEachIndexed { index, label ->
+                FilterChip(filter == index, { filter = index }, { Text(label) }, Modifier.padding(end = 8.dp))
+            }
+        }
+        if (error.isNotEmpty()) Hint(error)
+        if (shown.isEmpty()) Hint("Belum ada chat. Tekan + untuk mulai.")
+        LazyColumn(Modifier.fillMaxSize()) {
+            items(shown, key = { it.kind.toString() + it.seed }) { e ->
+                val mark = when (e.kind) { 2 -> "👥 "; 3 -> "📢 "; else -> "" }
+                Row2(e.seed, e.title, mark + e.last, listTime(if (e.time == 0L) null else java.util.Date(e.time)), e.unread) {
+                    nav.go(e.screen)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Contacts(nav: Nav, me: User) {
+    var ids by remember { mutableStateOf<List<String>>(emptyList()) }
+    var error by remember { mutableStateOf("") }
+    DisposableEffect(me.id) {
+        val listener = db.collection("users").document(me.id).collection("contacts").addSnapshotListener { snap, e ->
+            if (e != null) error = explain(e) else ids = snap?.documents?.map { it.id } ?: emptyList()
+        }
+        onDispose { listener.remove() }
+    }
+    LazyColumn(Modifier.fillMaxSize()) {
+        if (error.isNotEmpty()) item { Hint(error) }
+        else if (ids.isEmpty()) item { Hint("Belum ada kontak. Cari username teman, lalu tekan Simpan kontak.") }
+        items(ids, key = { it }) { id ->
+            val user = userOf(id)
+            Row2(id, user?.title ?: "...", if (user == null) "" else "@" + user.username) { nav.go(Screen.Profile(id)) }
+        }
+    }
+}
+
+@Composable
+private fun SettingsTab(theme: Int, onTheme: (Int) -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Text("Tema", color = MaterialTheme.colorScheme.primary)
+        listOf("Ikut sistem", "Terang", "Gelap").forEachIndexed { index, label ->
+            Row(
+                Modifier.fillMaxWidth().clickable { onTheme(index) }.padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RadioButton(theme == index, { onTheme(index) })
+                Text(label)
+            }
+        }
+        HorizontalDivider(Modifier.padding(vertical = 16.dp))
+        Text("Feiyl App! versi 2.0", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TextButton({
+            Users.clear()
+            auth.signOut()
+        }) { Text("Keluar akun", color = MaterialTheme.colorScheme.error) }
+    }
+}
+
+@Composable
+private fun MyProfile(nav: Nav, me: User) {
+    val context = LocalContext.current
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Avatar(me.id, me.title, 96.dp)
+        Spacer(Modifier.height(10.dp))
+        Text(me.title, style = MaterialTheme.typography.headlineSmall)
+        Spacer(Modifier.height(12.dp))
+        InfoItem("Username", "@" + me.username) { context.copy("Username", "@" + me.username) }
+        InfoItem("ID akun (ketuk untuk salin)", me.id) { context.copy("ID", me.id) }
+        if (me.about.isNotEmpty()) InfoItem("Bio", me.about, null)
+        Spacer(Modifier.height(12.dp))
+        Button({ nav.go(Screen.EditProfile) }) { Text("Edit profil") }
+    }
+}
+
+@Composable
+fun InfoItem(label: String, value: String, onClick: (() -> Unit)?) {
+    Column(
+        Modifier.fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(vertical = 8.dp)
+    ) {
+        Text(value)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
