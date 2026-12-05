@@ -28,12 +28,12 @@ import androidx.compose.ui.unit.em
 import coil.compose.AsyncImage
 
 /**
- * ARTWORK emoji = OpenMoji (https://openmoji.org), lisensi CC BY-SA 4.0, dibundel LOKAL di APK
- * (folder assets/openmoji, diisi oleh tools/fetch-openmoji.sh saat build). Tidak ada gambar emoji
+ * ARTWORK emoji = Fluent Emoji 3D dari Microsoft (MIT), dibundel LOKAL di APK
+ * (folder assets/openmoji, diisi oleh tools/fetch-fluent-emoji.sh saat build). Tidak ada gambar emoji
  * yang diambil dari internet/VPS. Teks emoji asli tetap disimpan apa adanya di Firestore; yang
  * diganti hanya cara menggambarnya di layar. Terpisah dari ikon fungsional di Icons.kt.
  *
- * Kalau aset belum dibundel, atau satu emoji tidak ada di OpenMoji, otomatis dipakai emoji sistem.
+ * Kalau aset belum dibundel, atau satu emoji tidak ada di Fluent Emoji, otomatis dipakai emoji sistem.
  */
 object Emoji {
     class Part(val text: String, val hex: String?)
@@ -42,7 +42,7 @@ object Emoji {
     private var index: Map<String, String> = emptyMap()
     private var tried = false
 
-    /** true setelah daftar aset OpenMoji terbaca dan tidak kosong. */
+    /** true setelah daftar aset Fluent Emoji terbaca dan tidak kosong. */
     var ready by mutableStateOf(false)
         private set
 
@@ -56,7 +56,7 @@ object Emoji {
             try {
                 assets.list(DIR)?.forEach { name ->
                     if (name.endsWith(".png", ignoreCase = true)) {
-                        // OpenMoji memakai huruf besar dan kadang menyertakan FE0F; samakan formatnya
+                        // Nama file Fluent berbasis kode Unicode; samakan formatnya
                         val key = name.dropLast(4).lowercase().split('-').filter { it != "fe0f" }
                             .joinToString("-") { it.trimStart('0').ifEmpty { "0" } }
                         map.putIfAbsent(key, name)
@@ -71,7 +71,7 @@ object Emoji {
         }.start()
     }
 
-    /** Nama file aset untuk satu emoji; kalau varian skin tone tidak ada, pakai versi kuning. null = pakai emoji sistem. */
+    /** Nama file aset untuk satu emoji; kalau varian skin tone tidak ada, pakai versi dasar. null = pakai emoji sistem. */
     fun fileFor(hex: String): String? {
         index[hex]?.let { return it }
         val plain = hex.split('-').filter { (it.toIntOrNull(16) ?: 0) !in 0x1F3FB..0x1F3FF }.joinToString("-")
@@ -174,7 +174,7 @@ private fun EmojiGlyph(file: String, native: String) {
 }
 
 /**
- * Pengganti Text() untuk teks yang mungkin berisi emoji. Tanpa emoji (atau aset OpenMoji belum ada)
+ * Pengganti Text() untuk teks yang mungkin berisi emoji. Tanpa emoji (atau aset Fluent Emoji belum ada)
  * hasilnya sama persis dengan Text() biasa. Maks 40 emoji per teks supaya bubble tetap ringan.
  */
 @Composable
