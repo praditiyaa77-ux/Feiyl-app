@@ -12,5 +12,5 @@ build/
 .idea/
 *.apk
 
-# Diunduh otomatis oleh tools/fetch-openmoji.sh (CC BY-SA 4.0), tidak perlu di-commit
+# Diunduh otomatis oleh tools/fetch-fluent-emoji.sh (MIT), tidak perlu di-commit
 app/src/main/assets/openmoji/
