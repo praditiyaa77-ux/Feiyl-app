@@ -50,7 +50,15 @@ fun ProfileScreen(nav: Nav, me: User, uid: String) {
             Text(statusText(value), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
             InfoItem("Username", "@" + value.username) { context.copy("Username", "@" + value.username) }
-            InfoItem("ID akun (ketuk untuk salin)", uid) { context.copy("ID", uid) }
+            InfoItem("ID akun (ketuk untuk salin)", value.accountId.ifBlank { uid }) { context.copy("ID", value.accountId.ifBlank { uid }) }
+            if (value.tags.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.padding(vertical = 8.dp)) {
+                value.tags.filter { it in setOf("FAKE", "SCAME", "AUTHOR") }.forEach { tag ->
+                    val tint = when (tag) { "FAKE" -> androidx.compose.ui.graphics.Color(0xFFE45B67); "SCAME" -> androidx.compose.ui.graphics.Color(0xFFFF9D43); else -> androidx.compose.ui.graphics.Color(0xFF39A7E8) }
+                    Surface(color = tint.copy(alpha = .15f), shape = CircleShape) {
+                        Text(tag, Modifier.padding(horizontal = 11.dp, vertical = 5.dp), color = tint, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
             if (value.about.isNotEmpty()) InfoItem("Bio", value.about, null)
             if (uid != me.id) {
                 Spacer(Modifier.height(12.dp))
