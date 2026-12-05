@@ -3,6 +3,7 @@ package com.feiyl.app.v2
 import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -96,10 +97,12 @@ fun BackBar(title: String, onBack: () -> Unit) {
 @Composable
 fun Row2(
     seed: String, title: String, subtitle: String, trailing: String = "",
-    unread: Boolean = false, photo: String = "", verified: Boolean = false, onClick: () -> Unit
+    unread: Boolean = false, photo: String = "", verified: Boolean = false,
+    onLongClick: (() -> Unit)? = null, onClick: () -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp),
+        Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Avatar(seed, title.removePrefix("@"), photo = photo)
