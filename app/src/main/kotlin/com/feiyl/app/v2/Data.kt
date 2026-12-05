@@ -29,10 +29,17 @@ data class User(
     val online: Boolean get() = lastSeen != null && System.currentTimeMillis() - lastSeen.time < 90_000
 }
 
+/** Pesan yang dipin: ID pesan, UID yang mem-pin, waktu pin. Tersimpan di field `pin` pada dokumen chat/room. */
+class Pin(val id: String, val by: String, val at: Date?)
+
 data class Room(
     val id: String, val type: String, val title: String, val about: String, val username: String,
-    val owner: String, val members: List<String>, val photo: String = ""
+    val owner: String, val members: List<String>, val photo: String = "",
+    val admins: List<String> = emptyList(), val pinMembers: Boolean = false, val pin: Pin? = null
 ) {
+    /** Hak pin/unpin: owner dan admin selalu; anggota biasa hanya di group yang mengizinkan (bukan channel). */
+    fun canPin(uid: String): Boolean = uid == owner || uid in admins || (!isChannel && pinMembers)
+
     val isChannel: Boolean get() = type == "channel"
     val kind: String get() = if (isChannel) "Channel" else "Group"
     val countLabel: String get() = "${members.size} " + if (isChannel) "subscriber" else "anggota"
@@ -46,11 +53,30 @@ fun DocumentSnapshot.toUser() = User(
 fun DocumentSnapshot.stringList(field: String): List<String> =
     (get(field) as? List<*>)?.filterIsInstance<String>() ?: emptyList()
 
+fun DocumentSnapshot.toPin(): Pin? {
+    val map = get("pin") as? Map<*, *> ?: return null
+    val id = map["id"] as? String ?: return null
+    if (id.isEmpty()) return null
+    return Pin(id, map["by"] as? String ?: "", (map["at"] as? Timestamp)?.toDate())
+}
+
 fun DocumentSnapshot.toRoom() = Room(
     id, getString("type") ?: "group", getString("title") ?: "", getString("about") ?: "",
     getString("username") ?: "", getString("owner") ?: "", stringList("members"),
-    getString("photo") ?: ""
+    getString("photo") ?: "", stringList("admins"), getBoolean("pinMembers") ?: false, toPin()
 )
+
+/** Pin satu pesan (menggantikan pin lama). Hanya field `pin` yang berubah, pesan tidak disentuh. */
+fun pinMessage(context: Context, collection: String, id: String, uid: String, messageId: String) {
+    db.collection(collection).document(id)
+        .update("pin", mapOf("id" to messageId, "by" to uid, "at" to FieldValue.serverTimestamp()))
+        .addOnFailureListener { context.toast(explain(it)) }
+}
+
+fun unpinMessage(context: Context, collection: String, id: String) {
+    db.collection(collection).document(id).update("pin", FieldValue.delete())
+        .addOnFailureListener { context.toast(explain(it)) }
+}
 
 fun DocumentSnapshot.time(field: String): Date? =
     getTimestamp(field, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()
