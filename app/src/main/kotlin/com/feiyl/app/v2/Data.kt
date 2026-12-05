@@ -23,7 +23,7 @@ val HANDLE = Regex("^[a-z0-9_]{3,20}$")
 
 data class User(
     val id: String, val username: String, val name: String, val about: String, val lastSeen: Date?,
-    val photo: String = ""
+    val photo: String = "", val accountId: String = "", val tags: List<String> = emptyList()
 ) {
     val title: String get() = name.ifBlank { username.ifBlank { "Tanpa nama" } }
     val online: Boolean get() = lastSeen != null && System.currentTimeMillis() - lastSeen.time < 90_000
@@ -47,7 +47,7 @@ data class Room(
 
 fun DocumentSnapshot.toUser() = User(
     id, getString("username") ?: "", getString("name") ?: "", getString("about") ?: "",
-    getTimestamp("lastSeen")?.toDate(), getString("photo") ?: ""
+    getTimestamp("lastSeen")?.toDate(), getString("photo") ?: "", getString("accountId") ?: "", stringList("tags")
 )
 
 fun DocumentSnapshot.stringList(field: String): List<String> =
@@ -143,9 +143,9 @@ class Outgoing(
     val dur: Int = 0, val w: Int = 0, val h: Int = 0
 ) {
     val preview: String get() = when (type) {
-        "image" -> "📷 Foto"
-        "video" -> "🎥 Video"
-        "voice" -> "🎤 Pesan suara"
+        "image" -> "Foto"
+        "video" -> "Video"
+        "voice" -> "Pesan suara"
         else -> text.take(80)
     }
 }
