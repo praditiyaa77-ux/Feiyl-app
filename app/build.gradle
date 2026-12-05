@@ -12,8 +12,8 @@ android {
         applicationId 'com.feiyl.app'
         minSdk 24
         targetSdk 34
-        versionCode 5
-        versionName '2.3'
+        versionCode 6
+        versionName '2.4'
     }
     // Kunci tanda tangan TIDAK lagi ditulis di source. Password dibaca dari environment (GitHub Secrets)
     // atau ~/.gradle/gradle.properties. File feiyl.keystore juga tidak ikut repo (lihat .gitignore).
