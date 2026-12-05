@@ -96,7 +96,7 @@ fun BackBar(title: String, onBack: () -> Unit) {
 @Composable
 fun Row2(
     seed: String, title: String, subtitle: String, trailing: String = "",
-    unread: Boolean = false, photo: String = "", onClick: () -> Unit
+    unread: Boolean = false, photo: String = "", verified: Boolean = false, onClick: () -> Unit
 ) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp),
@@ -105,8 +105,8 @@ fun Row2(
         Avatar(seed, title.removePrefix("@"), photo = photo)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (subtitle.isNotEmpty()) Text(
+            TitleWithBadge(title, verified, fontWeight = FontWeight.SemiBold)
+            if (subtitle.isNotEmpty()) EmojiText(
                 subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
