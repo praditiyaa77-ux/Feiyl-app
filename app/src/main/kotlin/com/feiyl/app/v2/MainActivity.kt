@@ -23,6 +23,7 @@ sealed interface Screen {
     data object Home : Screen
     data object Search : Screen
     data object EditProfile : Screen
+    data object TagManager : Screen
     data class Profile(val uid: String) : Screen
     data class Chat(val chatId: String, val other: String) : Screen
     data class Group(val roomId: String) : Screen
@@ -140,6 +141,7 @@ private fun SignedIn(uid: String, theme: Int, onTheme: (Int) -> Unit) {
                     Screen.Home -> HomeScreen(nav, user, theme, onTheme)
                     Screen.Search -> SearchScreen(nav, user)
                     Screen.EditProfile -> EditProfileScreen(nav, user)
+                    Screen.TagManager -> TagManagerScreen(nav)
                     is Screen.Profile -> ProfileScreen(nav, user, screen.uid)
                     is Screen.Chat -> PrivateChatScreen(nav, user, screen.chatId, screen.other)
                     is Screen.Group -> RoomScreen(nav, user, screen.roomId)
