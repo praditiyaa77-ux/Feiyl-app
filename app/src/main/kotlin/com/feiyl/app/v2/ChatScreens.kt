@@ -22,6 +22,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -38,15 +39,15 @@ import kotlinx.coroutines.delay
 
 private class Messages(val docs: List<DocumentSnapshot>, val error: String)
 
-/** 100 pesan terakhir, urutan terbaru dulu. Hanya mendengarkan saat app terlihat. */
+/** [limit] pesan terakhir (awalnya 100), urutan terbaru dulu. Hanya mendengarkan saat app terlihat. */
 @Composable
-private fun messagesOf(collection: String, id: String): Messages {
+private fun messagesOf(collection: String, id: String, limit: Int = 100): Messages {
     var docs by remember { mutableStateOf<List<DocumentSnapshot>>(emptyList()) }
     var error by remember { mutableStateOf("") }
     val visible = foreground.value
-    DisposableEffect(collection, id, visible) {
+    DisposableEffect(collection, id, visible, limit) {
         val listener = if (!visible) null else db.collection(collection).document(id).collection("messages")
-            .orderBy("at", Query.Direction.DESCENDING).limit(100)
+            .orderBy("at", Query.Direction.DESCENDING).limit(limit.toLong())
             .addSnapshotListener(MetadataChanges.INCLUDE) { snap, e ->
                 if (e != null) error = explain(e)
                 else if (snap != null) {
@@ -61,7 +62,8 @@ private fun messagesOf(collection: String, id: String): Messages {
 
 @Composable
 private fun ChatHeader(
-    seed: String, title: String, subtitle: String, photo: String, onBack: () -> Unit, onClick: () -> Unit
+    seed: String, title: String, subtitle: String, photo: String, verified: Boolean,
+    onBack: () -> Unit, onClick: () -> Unit
 ) {
     TopAppBar(
         navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali") } },
@@ -70,7 +72,7 @@ private fun ChatHeader(
                 Avatar(seed, title, 40.dp, photo)
                 Spacer(Modifier.width(10.dp))
                 Column {
-                    Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    TitleWithBadge(title, verified, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, badge = 17.dp)
                     Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
             }
@@ -80,7 +82,8 @@ private fun ChatHeader(
 
 @Composable
 private fun MessageList(
-    modifier: Modifier, messages: Messages, me: String, showSender: Boolean, otherRead: Long?
+    modifier: Modifier, messages: Messages, me: String, showSender: Boolean, otherRead: Long?,
+    pins: PinControls, jump: String?, onJumped: () -> Unit
 ) {
     val context = LocalContext.current
     val state = rememberLazyListState()
@@ -89,6 +92,27 @@ private fun MessageList(
     var viewVideo by remember { mutableStateOf<String?>(null) }
     DisposableEffect(Unit) { onDispose { VoicePlayer.stop() } }
     LaunchedEffect(foreground.value) { if (!foreground.value) VoicePlayer.stop() }
+    var flash by remember { mutableStateOf<String?>(null) }
+    // lompat ke pesan yang dipin (dari banner); kalau belum termuat, layar induk menaikkan batas pesan dulu
+    LaunchedEffect(jump, messages.docs.size) {
+        val target = jump ?: return@LaunchedEffect
+        val index = messages.docs.indexOfFirst { it.id == target }
+        if (index >= 0) {
+            state.animateScrollToItem(index)
+            flash = target
+            onJumped()
+        } else {
+            delay(6000)
+            context.toast("Pesan yang dipin tidak ditemukan")
+            onJumped()
+        }
+    }
+    LaunchedEffect(flash) {
+        if (flash != null) {
+            delay(1500)
+            flash = null
+        }
+    }
     LaunchedEffect(newest?.id) {
         if (newest != null && (state.firstVisibleItemIndex <= 2 || newest.getString("from") == me)) state.scrollToItem(0)
     }
@@ -113,26 +137,59 @@ private fun MessageList(
                     otherRead != null && at != null && otherRead >= at.time -> "  ✓✓"
                     else -> "  ✓"
                 }
-                val bubble = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+                var bubble = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+                if (flash == doc.id) bubble = lerp(bubble, MaterialTheme.colorScheme.primary, 0.4f)
+                val pinned = doc.id == pins.pinnedId
+                val canAct = pins.canPin && !doc.metadata.hasPendingWrites()
+                var menu by remember { mutableStateOf(false) }
                 Box(Modifier.fillMaxWidth().padding(vertical = 3.dp), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
                     Column(
                         Modifier.widthIn(max = 300.dp)
                             .clip(RoundedCornerShape(18.dp, 18.dp, if (mine) 4.dp else 18.dp, if (mine) 18.dp else 4.dp))
                             .background(bubble)
-                            .combinedClickable(onClick = {}, onLongClick = { if (text.isNotEmpty()) context.copy("Pesan", text) })
+                            .combinedClickable(onClick = {}, onLongClick = { if (text.isNotEmpty() || canAct) menu = true })
                             .padding(horizontal = 13.dp, vertical = 8.dp)
                     ) {
+                        DropdownMenu(menu, { menu = false }) {
+                            if (text.isNotEmpty()) DropdownMenuItem({ Text("Salin") }, {
+                                menu = false
+                                context.copy("Pesan", text)
+                            })
+                            if (canAct) {
+                                if (pinned) DropdownMenuItem(
+                                    { Text("Lepas pin") },
+                                    { menu = false; pins.onUnpin() },
+                                    leadingIcon = { Icon(FeiylIcons.PinOff, null, Modifier.size(20.dp)) }
+                                ) else DropdownMenuItem(
+                                    { Text("Pin pesan") },
+                                    { menu = false; pins.onPin(doc.id) },
+                                    leadingIcon = { Icon(FeiylIcons.Pin, null, Modifier.size(20.dp)) }
+                                )
+                            }
+                        }
                         if (showSender && !mine) {
                             val sender = userOf(from)
-                            Text(sender?.title ?: "...", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            TitleWithBadge(
+                                sender?.title ?: "...", verifiedOf(from), fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary, badge = 14.dp
+                            )
                         }
                         when {
                             type == "image" && media.isNotEmpty() -> ImageBody(media, w, h) { viewImage = media }
                             type == "video" && media.isNotEmpty() -> VideoBody(thumb, w, h, dur) { viewVideo = media }
                             type == "voice" && media.isNotEmpty() -> VoiceBody(media, dur)
-                            else -> Text(text)
+                            else -> EmojiText(text)
                         }
-                        Text(meta, Modifier.align(Alignment.End), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+                            if (pinned) {
+                                Icon(
+                                    FeiylIcons.Pin, "Dipin", Modifier.size(12.dp).padding(end = 2.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(Modifier.width(3.dp))
+                            }
+                            Text(meta, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }
@@ -211,7 +268,9 @@ private fun Composer(target: Dest) {
             } else {
                 Row(Modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.Bottom) {
                     Box {
-                        IconButton({ attach = true }) { Text("📎", fontSize = 20.sp) }
+                        IconButton({ attach = true }) {
+                            Icon(FeiylIcons.Attach, "Lampiran", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         DropdownMenu(attach, { attach = false }) {
                             DropdownMenuItem({ Text("Foto") }, {
                                 attach = false
@@ -232,7 +291,7 @@ private fun Composer(target: Dest) {
                         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
                             PackageManager.PERMISSION_GRANTED
                         if (granted) begin() else askMic.launch(Manifest.permission.RECORD_AUDIO)
-                    }) { Text("🎤", fontSize = 20.sp) }
+                    }) { Icon(FeiylIcons.Mic, "Rekam suara", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                     else IconButton({
                         val value = text.trim()
                         if (value.length > 4000) context.toast("Pesan terlalu panjang")
@@ -253,7 +312,14 @@ fun PrivateChatScreen(nav: Nav, me: User, chatId: String, other: String) {
     var partner by remember { mutableStateOf(Users.cache[other]) }
     var otherRead by remember { mutableStateOf<Long?>(null) }
     var tick by remember { mutableIntStateOf(0) }
-    val messages = messagesOf("chats", chatId)
+    var pin by remember { mutableStateOf<Pin?>(null) }
+    var limit by remember { mutableIntStateOf(100) }
+    var jump by remember { mutableStateOf<String?>(null) }
+    val messages = messagesOf("chats", chatId, limit)
+    // chat pribadi: kedua pengguna boleh pin dan unpin
+    val pins = PinControls(
+        pin?.id, true, { pinMessage(context, "chats", chatId, me.id, it) }, { unpinMessage(context, "chats", chatId) }
+    )
 
     DisposableEffect(chatId) {
         val a = db.collection("users").document(other).addSnapshotListener { doc, _ ->
@@ -265,6 +331,7 @@ fun PrivateChatScreen(nav: Nav, me: User, chatId: String, other: String) {
         }
         val b = db.collection("chats").document(chatId).addSnapshotListener { doc, _ ->
             otherRead = ((doc?.get("read") as? Map<*, *>)?.get(other) as? Timestamp)?.toDate()?.time
+            pin = doc?.toPin()
         }
         onDispose { a.remove(); b.remove() }
     }
@@ -285,8 +352,14 @@ fun PrivateChatScreen(nav: Nav, me: User, chatId: String, other: String) {
 
     Column(Modifier.fillMaxSize()) {
         val status = if (tick >= 0) statusText(partner) else ""
-        ChatHeader(other, partner?.title ?: "...", status, partner?.photo ?: "", { nav.back() }) { nav.go(Screen.Profile(other)) }
-        MessageList(Modifier.weight(1f).fillMaxWidth(), messages, me.id, false, otherRead)
+        ChatHeader(other, partner?.title ?: "...", status, partner?.photo ?: "", verifiedOf(other), { nav.back() }) {
+            nav.go(Screen.Profile(other))
+        }
+        PinnedBanner("chats", chatId, pin, true, { id ->
+            if (messages.docs.none { it.id == id }) limit = 1000
+            jump = id
+        }, pins.onUnpin)
+        MessageList(Modifier.weight(1f).fillMaxWidth(), messages, me.id, false, otherRead, pins, jump) { jump = null }
         Composer(Dest("chats", chatId, me.id))
     }
 }
@@ -321,16 +394,27 @@ fun RoomScreen(nav: Nav, me: User, roomId: String) {
     val context = LocalContext.current
     val state = roomOf(roomId, me.id)
     val room = state.room
+    var limit by remember { mutableIntStateOf(100) }
+    var jump by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize()) {
         if (room == null) {
             BackBar("") { nav.back() }
             Hint(state.error.ifEmpty { "Memuat..." })
         } else {
-        ChatHeader(room.id, room.title, room.countLabel, room.photo, { nav.back() }) { nav.go(Screen.RoomInfo(roomId)) }
+        ChatHeader(room.id, room.title, room.countLabel, room.photo, false, { nav.back() }) { nav.go(Screen.RoomInfo(roomId)) }
         if (state.confirmedMember) {
-            val messages = messagesOf("rooms", roomId)
-            MessageList(Modifier.weight(1f).fillMaxWidth(), messages, me.id, !room.isChannel, null)
+            val messages = messagesOf("rooms", roomId, limit)
+            // channel: owner/admin saja; group: owner/admin, atau anggota bila diizinkan pemilik
+            val canPin = room.canPin(me.id)
+            val pins = PinControls(
+                room.pin?.id, canPin, { pinMessage(context, "rooms", roomId, me.id, it) }, { unpinMessage(context, "rooms", roomId) }
+            )
+            PinnedBanner("rooms", roomId, room.pin, canPin, { id ->
+                if (messages.docs.none { it.id == id }) limit = 1000
+                jump = id
+            }, pins.onUnpin)
+            MessageList(Modifier.weight(1f).fillMaxWidth(), messages, me.id, !room.isChannel, null, pins, jump) { jump = null }
             if (!room.isChannel || room.owner == me.id) Composer(Dest("rooms", roomId, me.id))
             else Hint("Cuma pemilik channel yang bisa kirim")
         } else {
