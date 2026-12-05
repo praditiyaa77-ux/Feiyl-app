@@ -10,6 +10,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -137,11 +139,11 @@ private fun ChatList(nav: Nav, me: User) {
         }
         if (error.isNotEmpty()) Hint(error)
         if (showArchive) TextButton({ showArchive = false }) { Text("← Kembali dari Arsip") }
-        else if (hidden > 0) TextButton({ showArchive = true }, Modifier.padding(horizontal = 8.dp)) { Text("📦 Arsip ($hidden)") }
+        else if (hidden > 0) TextButton({ showArchive = true }, Modifier.padding(horizontal = 8.dp)) { Text("Arsip ($hidden)") }
         if (shown.isEmpty()) Hint(if (showArchive) "Arsip kosong" else "Belum ada chat. Tekan + untuk mulai.")
         LazyColumn(Modifier.fillMaxSize()) {
             items(shown, key = { it.kind.toString() + it.seed }) { e ->
-                val mark = when (e.kind) { 2 -> "👥 "; 3 -> "📢 "; else -> "" }
+                val mark = when (e.kind) { 2 -> "Group · "; 3 -> "Channel · "; else -> "" }
                 Box {
                     Row2(
                         e.seed, e.title, mark + e.last, listTime(if (e.time == 0L) null else java.util.Date(e.time)), e.unread, e.photo,
@@ -213,11 +215,11 @@ private fun SettingsTab(theme: Int, onTheme: (Int) -> Unit) {
             title = { Text("Lisensi dan atribusi") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text("Emoji: OpenMoji, proyek emoji dan ikon open-source dari HfG Schwäbisch Gmünd (openmoji.org).")
+                    Text("Emoji: Fluent Emoji dari Microsoft, koleksi emoji open-source.")
                     Spacer(Modifier.height(8.dp))
-                    Text("Artwork OpenMoji berlisensi Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0): creativecommons.org/licenses/by-sa/4.0")
+                    Text("Artwork Fluent Emoji berlisensi MIT: https://opensource.org/license/mit")
                     Spacer(Modifier.height(8.dp))
-                    Text("Gambar emoji dipakai apa adanya dan tidak diubah.")
+                    Text("Artwork Fluent Emoji 3D dipakai apa adanya.")
                 }
             },
             confirmButton = { TextButton({ licenses = false }) { Text("Tutup") } }
@@ -234,35 +236,59 @@ private fun SettingsTab(theme: Int, onTheme: (Int) -> Unit) {
 private fun MyProfile(nav: Nav, me: User) {
     val context = LocalContext.current
     var viewPhoto by remember { mutableStateOf(false) }
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        if (Media.pending > 0) LinearProgressIndicator(Modifier.fillMaxWidth())
-        Avatar(me.id, me.title, 96.dp, me.photo, onClick = if (me.photo.isNotEmpty()) ({ viewPhoto = true }) else null)
-        Spacer(Modifier.height(10.dp))
-        val verified = verifiedOf(me.id)
-        TitleWithBadge(me.title, verified, style = MaterialTheme.typography.headlineSmall, badge = 22.dp)
-        if (!verified && Verified.isOwnerAccount()) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                Verified.status.ifEmpty { "Centang biru admin belum aktif." },
-                color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall
-            )
-            Row {
-                TextButton({ Verified.claimIfOwner(context) }) { Text("Cek sekarang") }
-                TextButton({ Verified.resendMail(context) }) { Text("Kirim ulang email") }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (Media.pending > 0) LinearProgressIndicator(Modifier.fillMaxWidth())
+            Avatar(me.id, me.title, 104.dp, me.photo, onClick = if (me.photo.isNotEmpty()) ({ viewPhoto = true }) else null)
+            Spacer(Modifier.height(12.dp))
+            val verified = verifiedOf(me.id)
+            TitleWithBadge(me.title, verified, style = MaterialTheme.typography.headlineSmall, badge = 22.dp)
+            Text(if (me.online) "online" else "Tele Apps", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (me.tags.isNotEmpty()) Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                me.tags.filter { it in setOf("FAKE", "SCAME", "AUTHOR") }.forEach { tag ->
+                    val tint = when (tag) { "FAKE" -> Color(0xFFE45B67); "SCAME" -> Color(0xFFFF9D43); else -> Color(0xFF39A7E8) }
+                    Surface(color = tint.copy(alpha = .15f), shape = RoundedCornerShape(50)) {
+                        Text(tag, Modifier.padding(horizontal = 11.dp, vertical = 5.dp), color = tint,
+                            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            if (!verified && Verified.isOwnerAccount()) {
+                Text(Verified.status.ifEmpty { "Centang biru owner belum aktif." },
+                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 8.dp))
+                Row {
+                    TextButton({ Verified.claimIfOwner(context) }) { Text("Cek sekarang") }
+                    TextButton({ Verified.resendMail(context) }) { Text("Kirim ulang email") }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 22.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                OutlinedButton(onClick = { nav.go(Screen.EditProfile) }, modifier = Modifier.weight(1f)) {
+                    Icon(FeiylIcons.Attach, null); Spacer(Modifier.width(6.dp)); Text("Foto / info")
+                }
+                Button(onClick = { nav.go(Screen.EditProfile) }, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Filled.Edit, null); Spacer(Modifier.width(6.dp)); Text("Edit profil")
+                }
             }
         }
-        PhotoButtons(
-            me.photo.isNotEmpty(), { Media.setUserPhoto(context, me.id, it) },
-            { Media.saveUserPhoto(context, me.id, "") }
-        )
-        Spacer(Modifier.height(12.dp))
-        InfoItem("Username", "@" + me.username) { context.copy("Username", "@" + me.username) }
-        InfoItem("ID akun (ketuk untuk salin)", me.id) { context.copy("ID", me.id) }
-        if (me.about.isNotEmpty()) InfoItem("Bio", me.about, null)
-        Spacer(Modifier.height(12.dp))
-        Button({ nav.go(Screen.EditProfile) }) { Text("Edit profil") }
+        Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            shape = RoundedCornerShape(22.dp)) {
+            Column(Modifier.padding(horizontal = 18.dp, vertical = 8.dp)) {
+                InfoItem("ID akun · ketuk untuk salin", me.accountId.ifBlank { me.id }) {
+                    context.copy("ID akun", me.accountId.ifBlank { me.id })
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f))
+                InfoItem("Username", "@" + me.username) { context.copy("Username", "@" + me.username) }
+                if (me.about.isNotEmpty()) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f))
+                    InfoItem("Bio", me.about, null)
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f))
+                InfoItem("Email", auth.currentUser?.email.orEmpty(), null)
+            }
+        }
+        Spacer(Modifier.height(24.dp))
     }
     if (viewPhoto && me.photo.isNotEmpty()) ImageViewer(me.photo) { viewPhoto = false }
 }
