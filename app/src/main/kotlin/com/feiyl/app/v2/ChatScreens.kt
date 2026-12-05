@@ -82,24 +82,27 @@ private fun ChatHeader(
 
 @Composable
 private fun MessageList(
-    modifier: Modifier, messages: Messages, me: String, showSender: Boolean, otherRead: Long?,
+    modifier: Modifier, messages: Messages, target: Dest, canModerate: Boolean, showSender: Boolean, otherRead: Long?,
     pins: PinControls, jump: String?, onJumped: () -> Unit
 ) {
     val context = LocalContext.current
+    val me = target.uid
     val state = rememberLazyListState()
-    val newest = messages.docs.firstOrNull()
+    val docs = messages.docs.filterNot { Hidden.has(it.id) }
+    val newest = docs.firstOrNull()
+    var removing by remember { mutableStateOf<DocumentSnapshot?>(null) }
     var viewImage by remember { mutableStateOf<String?>(null) }
     var viewVideo by remember { mutableStateOf<String?>(null) }
     DisposableEffect(Unit) { onDispose { VoicePlayer.stop() } }
     LaunchedEffect(foreground.value) { if (!foreground.value) VoicePlayer.stop() }
     var flash by remember { mutableStateOf<String?>(null) }
     // lompat ke pesan yang dipin (dari banner); kalau belum termuat, layar induk menaikkan batas pesan dulu
-    LaunchedEffect(jump, messages.docs.size) {
-        val target = jump ?: return@LaunchedEffect
-        val index = messages.docs.indexOfFirst { it.id == target }
+    LaunchedEffect(jump, docs.size) {
+        val wanted = jump ?: return@LaunchedEffect
+        val index = docs.indexOfFirst { it.id == wanted }
         if (index >= 0) {
             state.animateScrollToItem(index)
-            flash = target
+            flash = wanted
             onJumped()
         } else {
             delay(6000)
@@ -118,9 +121,9 @@ private fun MessageList(
     }
     Box(modifier) {
         if (messages.error.isNotEmpty()) Hint(messages.error)
-        else if (messages.docs.isEmpty()) Hint("Belum ada pesan")
+        else if (docs.isEmpty()) Hint("Belum ada pesan")
         LazyColumn(Modifier.fillMaxSize(), state = state, reverseLayout = true, contentPadding = PaddingValues(10.dp)) {
-            items(messages.docs, key = { it.id }) { doc ->
+            items(docs, key = { it.id }) { doc ->
                 val from = doc.getString("from") ?: ""
                 val text = doc.getString("text") ?: ""
                 val type = doc.getString("type") ?: "text"
@@ -142,12 +145,14 @@ private fun MessageList(
                 val pinned = doc.id == pins.pinnedId
                 val canAct = pins.canPin && !doc.metadata.hasPendingWrites()
                 var menu by remember { mutableStateOf(false) }
+                val sent = !doc.metadata.hasPendingWrites()
+                val openMenu = { if (sent) menu = true }
                 Box(Modifier.fillMaxWidth().padding(vertical = 3.dp), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
                     Column(
                         Modifier.widthIn(max = 300.dp)
                             .clip(RoundedCornerShape(18.dp, 18.dp, if (mine) 4.dp else 18.dp, if (mine) 18.dp else 4.dp))
                             .background(bubble)
-                            .combinedClickable(onClick = {}, onLongClick = { if (text.isNotEmpty() || canAct) menu = true })
+                            .combinedClickable(onClick = {}, onLongClick = openMenu)
                             .padding(horizontal = 13.dp, vertical = 8.dp)
                     ) {
                         DropdownMenu(menu, { menu = false }) {
@@ -166,6 +171,14 @@ private fun MessageList(
                                     leadingIcon = { Icon(FeiylIcons.Pin, null, Modifier.size(20.dp)) }
                                 )
                             }
+                            DropdownMenuItem({ Text("Hapus untuk saya") }, {
+                                menu = false
+                                Hidden.hide(context, doc.id)
+                            })
+                            if (mine || canModerate) DropdownMenuItem(
+                                { Text("Hapus untuk semua", color = MaterialTheme.colorScheme.error) },
+                                { menu = false; removing = doc }
+                            )
                         }
                         if (showSender && !mine) {
                             val sender = userOf(from)
@@ -175,9 +188,9 @@ private fun MessageList(
                             )
                         }
                         when {
-                            type == "image" && media.isNotEmpty() -> ImageBody(media, w, h) { viewImage = media }
-                            type == "video" && media.isNotEmpty() -> VideoBody(thumb, w, h, dur) { viewVideo = media }
-                            type == "voice" && media.isNotEmpty() -> VoiceBody(media, dur)
+                            type == "image" && media.isNotEmpty() -> ImageBody(media, w, h, openMenu) { viewImage = media }
+                            type == "video" && media.isNotEmpty() -> VideoBody(thumb, w, h, dur, openMenu) { viewVideo = media }
+                            type == "voice" && media.isNotEmpty() -> VoiceBody(media, dur, openMenu)
                             else -> EmojiText(text)
                         }
                         Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
@@ -193,6 +206,20 @@ private fun MessageList(
                     }
                 }
             }
+        }
+        removing?.let { doc ->
+            AlertDialog(
+                onDismissRequest = { removing = null },
+                title = { Text("Hapus untuk semua?") },
+                text = { Text("Pesan hilang untuk semua orang dan tidak bisa dikembalikan.") },
+                confirmButton = {
+                    TextButton({
+                        deleteForAll(context, target, doc, doc.id == messages.docs.firstOrNull()?.id)
+                        removing = null
+                    }) { Text("Hapus") }
+                },
+                dismissButton = { TextButton({ removing = null }) { Text("Batal") } }
+            )
         }
         viewImage?.let { ImageViewer(it) { viewImage = null } }
         viewVideo?.let { VideoViewer(it) { viewVideo = null } }
@@ -359,7 +386,9 @@ fun PrivateChatScreen(nav: Nav, me: User, chatId: String, other: String) {
             if (messages.docs.none { it.id == id }) limit = 1000
             jump = id
         }, pins.onUnpin)
-        MessageList(Modifier.weight(1f).fillMaxWidth(), messages, me.id, false, otherRead, pins, jump) { jump = null }
+        MessageList(
+            Modifier.weight(1f).fillMaxWidth(), messages, Dest("chats", chatId, me.id), false, false, otherRead, pins, jump
+        ) { jump = null }
         Composer(Dest("chats", chatId, me.id))
     }
 }
@@ -414,7 +443,10 @@ fun RoomScreen(nav: Nav, me: User, roomId: String) {
                 if (messages.docs.none { it.id == id }) limit = 1000
                 jump = id
             }, pins.onUnpin)
-            MessageList(Modifier.weight(1f).fillMaxWidth(), messages, me.id, !room.isChannel, null, pins, jump) { jump = null }
+            MessageList(
+                Modifier.weight(1f).fillMaxWidth(), messages, Dest("rooms", roomId, me.id),
+                room.owner == me.id || me.id in room.admins, !room.isChannel, null, pins, jump
+            ) { jump = null }
             if (!room.isChannel || room.owner == me.id) Composer(Dest("rooms", roomId, me.id))
             else Hint("Cuma pemilik channel yang bisa kirim")
         } else {
