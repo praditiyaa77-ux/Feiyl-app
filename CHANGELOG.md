@@ -24,3 +24,12 @@
 - Pin pesan: pin/unpin, banner, lompat ke pesan, realtime, izin per peran, pembersihan pin yang menggantung.
 - Versi di Pengaturan dibaca dari build.gradle (sebelumnya tertulis manual "2.1").
 - Keamanan: password keystore dihapus dari source; keystore tidak ikut repo; workflow memakai GitHub Secrets.
+
+
+## v2.5
+- Tambah Tag Manager khusus tiga akun owner Feiyl yang emailnya sudah diverifikasi.
+- Owner dapat memberi/mencabut FAKE, SCAM, dan AUTHOR pada akun pengguna maupun channel, termasuk akun owner sendiri.
+- Tag pengguna dan channel disimpan terpisah di Firestore.
+- Badge berwarna tampil di profil, daftar chat, pengirim pesan, info channel, dan header percakapan.
+- Migrasi tampilan typo lama SCAME menjadi SCAM.
+- Perbarui Firestore Rules agar hanya tiga email owner terverifikasi yang dapat mengubah field tags.
