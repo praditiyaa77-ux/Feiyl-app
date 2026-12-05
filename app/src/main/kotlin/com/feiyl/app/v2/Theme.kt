@@ -15,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -22,6 +24,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 
 val Blue = Color(0xFF2F8CFF)
 
@@ -60,14 +64,21 @@ private val avatarColors = listOf(
 )
 
 @Composable
-fun Avatar(seed: String, title: String, size: Dp = 52.dp) {
+fun Avatar(seed: String, title: String, size: Dp = 52.dp, photo: String = "", onClick: (() -> Unit)? = null) {
     Box(
-        Modifier.size(size).clip(CircleShape).background(avatarColors[(seed.hashCode() and 0x7fffffff) % avatarColors.size]),
+        Modifier.size(size).clip(CircleShape)
+            .background(avatarColors[(seed.hashCode() and 0x7fffffff) % avatarColors.size])
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center
     ) {
+        // huruf awal tetap di bawah; foto menutupinya setelah berhasil dimuat
         Text(
             title.trim().take(1).uppercase().ifEmpty { "?" },
             color = Color.White, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.42f).sp
+        )
+        if (photo.isNotEmpty()) AsyncImage(
+            model = ImageRequest.Builder(LocalContext.current).data(mediaUrl(photo)).crossfade(true).build(),
+            contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()
         )
     }
 }
@@ -85,13 +96,13 @@ fun BackBar(title: String, onBack: () -> Unit) {
 @Composable
 fun Row2(
     seed: String, title: String, subtitle: String, trailing: String = "",
-    unread: Boolean = false, onClick: () -> Unit
+    unread: Boolean = false, photo: String = "", onClick: () -> Unit
 ) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Avatar(seed, title.removePrefix("@"))
+        Avatar(seed, title.removePrefix("@"), photo = photo)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
