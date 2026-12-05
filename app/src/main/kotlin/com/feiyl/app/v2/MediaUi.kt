@@ -7,7 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -106,20 +106,20 @@ fun VideoViewer(name: String, onClose: () -> Unit) {
 private fun ratioOf(w: Int, h: Int): Float = if (w > 0 && h > 0) (w.toFloat() / h).coerceIn(0.6f, 1.6f) else 1f
 
 @Composable
-fun ImageBody(name: String, w: Int, h: Int, onOpen: () -> Unit) {
+fun ImageBody(name: String, w: Int, h: Int, onLong: () -> Unit, onOpen: () -> Unit) {
     Remote(
         name,
         Modifier.width(240.dp).aspectRatio(ratioOf(w, h)).clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onOpen),
+            .background(MaterialTheme.colorScheme.surfaceContainer).combinedClickable(onClick = onOpen, onLongClick = onLong),
         ContentScale.Crop
     )
 }
 
 @Composable
-fun VideoBody(thumb: String, w: Int, h: Int, dur: Int, onOpen: () -> Unit) {
+fun VideoBody(thumb: String, w: Int, h: Int, dur: Int, onLong: () -> Unit, onOpen: () -> Unit) {
     Box(
         Modifier.width(240.dp).aspectRatio(ratioOf(w, h)).clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFF1B1F24)).clickable(onClick = onOpen),
+            .background(Color(0xFF1B1F24)).combinedClickable(onClick = onOpen, onLongClick = onLong),
         contentAlignment = Alignment.Center
     ) {
         if (thumb.isNotEmpty()) Remote(thumb, Modifier.fillMaxSize(), ContentScale.Crop)
@@ -135,7 +135,7 @@ fun VideoBody(thumb: String, w: Int, h: Int, dur: Int, onOpen: () -> Unit) {
 }
 
 @Composable
-fun VoiceBody(name: String, dur: Int) {
+fun VoiceBody(name: String, dur: Int, onLong: () -> Unit) {
     val context = LocalContext.current
     val active = VoicePlayer.current == name
     val playing = active && VoicePlayer.playing
@@ -153,7 +153,7 @@ fun VoiceBody(name: String, dur: Int) {
     Row(Modifier.width(210.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(40.dp).clip(CircleShape).background(primary)
-                .clickable { VoicePlayer.toggle(context, name) },
+                .combinedClickable(onClick = { VoicePlayer.toggle(context, name) }, onLongClick = onLong),
             contentAlignment = Alignment.Center
         ) {
             if (playing) Row {
