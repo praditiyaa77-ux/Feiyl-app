@@ -1,0 +1,37 @@
+plugins {
+    id 'com.android.application'
+    id 'com.google.gms.google-services'
+}
+
+android {
+    namespace 'com.feiyl.app'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.feiyl.app'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    signingConfigs {
+        feiyl {
+            storeFile file('feiyl.keystore')
+            storePassword '3561dec0036fd2e1d3aab0d7'
+            keyAlias 'feiyl'
+            keyPassword '3561dec0036fd2e1d3aab0d7'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.feiyl }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation platform('com.google.firebase:firebase-bom:33.7.0')
+    implementation 'com.google.firebase:firebase-auth'
+    implementation 'com.google.firebase:firebase-firestore'
+}
