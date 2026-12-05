@@ -14,11 +14,36 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Cek file Firebase
+
+      - name: Siapkan google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          [ -f google-services.json ] && cp google-services.json app/
-          test -f app/google-services.json || { echo "google-services.json belum diupload"; exit 1; }
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then echo "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          elif [ -f google-services.json ]; then cp google-services.json app/
+          fi
+          test -f app/google-services.json || { echo "google-services.json belum ada (upload ke root repo atau isi secret GOOGLE_SERVICES_JSON)"; exit 1; }
+
+      - name: Siapkan kunci tanda tangan
+        env:
+          KEYSTORE_B64: ${{ secrets.FEIYL_KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.FEIYL_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASS" ]; then
+            echo "GAGAL: secret FEIYL_KEYSTORE_B64 dan FEIYL_KEYSTORE_PASSWORD belum diisi."
+            echo "Tanpa keduanya APK ditandatangani kunci lain dan tidak bisa menimpa app lama."
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > app/feiyl.keystore
+
+      - name: Unduh emoji OpenMoji (disimpan lokal di APK)
+        run: bash tools/fetch-openmoji.sh
+
       - run: gradle :app:assembleDebug --stacktrace
+        env:
+          FEIYL_KEYSTORE_PASSWORD: ${{ secrets.FEIYL_KEYSTORE_PASSWORD }}
+          FEIYL_KEY_PASSWORD: ${{ secrets.FEIYL_KEY_PASSWORD }}
+
       - uses: actions/upload-artifact@v4
         with:
           name: feiyl-apk
