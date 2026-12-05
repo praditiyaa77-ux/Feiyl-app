@@ -231,6 +231,7 @@ private fun Composer(target: Dest) {
     val context = LocalContext.current
     var text by remember { mutableStateOf("") }
     var attach by remember { mutableStateOf(false) }
+    var emojiPicker by remember { mutableStateOf(false) }
     var recording by remember { mutableStateOf(false) }
     var seconds by remember { mutableIntStateOf(0) }
     val recorder = remember { VoiceRecorder(context) }
@@ -307,6 +308,24 @@ private fun Composer(target: Dest) {
                                 attach = false
                                 pickVideo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
                             })
+                        }
+                    }
+                    Box {
+                        IconButton({ emojiPicker = true }) {
+                            Icon(FeiylIcons.EmojiFace, "Buka emoji", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        DropdownMenu(emojiPicker, { emojiPicker = false }) {
+                            listOf("😀","😃","😄","😁","😆","🥹","😂","🤣","😊","😍","🥰","😘","😎","🤔","😭","😡","👍","👎","👏","🙏","❤️","🔥","🎉","✨","💯","🤝","👀","💀","🌙","☕").chunked(5).forEach { group ->
+                                DropdownMenuItem(
+                                    text = { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        group.forEach { glyph -> EmojiText(glyph, modifier = Modifier.clickable {
+                                            text += glyph
+                                            emojiPicker = false
+                                        }, fontSize = 22.sp) }
+                                    } },
+                                    onClick = { }
+                                )
+                            }
                         }
                     }
                     TextField(
