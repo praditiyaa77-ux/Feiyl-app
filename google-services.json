@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "923031174280",
+    "project_id": "feiyl-app",
+    "storage_bucket": "feiyl-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:923031174280:android:c4757a8f67984e2e45b33d",
+        "android_client_info": {
+          "package_name": "com.feiyl.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCYAr_y_RNplPBPyuoe8ukz4lhdPQaNMmo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
