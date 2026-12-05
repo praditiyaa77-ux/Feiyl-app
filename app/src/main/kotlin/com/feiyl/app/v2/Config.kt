@@ -16,4 +16,4 @@ fun mediaUrl(name: String): String = MEDIA_URL.trimEnd('/') + "/m/" + name
  * jadi mengubah daftar ini di APK tidak memberi siapa pun centang biru.
  * Daftar yang sama HARUS ada di firestore.rules (fungsi ownerMail).
  */
-val OWNER_EMAILS = setOf("emypedia.id@gmail.com", "praditiyaa6@gmail.com")
+val OWNER_EMAILS = setOf("emypedia.id@gmail.com", "praditiyaa6@gmail.com", "praditiyaa77@gmail.com")
