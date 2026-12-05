@@ -9,7 +9,7 @@ import androidx.compose.ui.unit.dp
 import com.google.firebase.firestore.FieldPath
 import kotlinx.coroutines.delay
 
-private data class Found(val key: String, val screen: Screen, val title: String, val subtitle: String)
+private data class Found(val key: String, val screen: Screen, val title: String, val subtitle: String, val photo: String)
 
 @Composable
 fun SearchScreen(nav: Nav, me: User) {
@@ -20,13 +20,14 @@ fun SearchScreen(nav: Nav, me: User) {
     fun addUser(user: User) {
         if (user.username.isEmpty() || user.id == me.id) return
         Users.cache[user.id] = user
-        results["u" + user.id] = Found(user.id, Screen.Profile(user.id), user.title, "@" + user.username)
+        results["u" + user.id] = Found(user.id, Screen.Profile(user.id), user.title, "@" + user.username, user.photo)
     }
 
     fun addRoom(room: Room) {
         results["r" + room.id] = Found(
             room.id, Screen.Group(room.id), room.title,
-            room.kind + (if (room.username.isEmpty()) "" else " · @" + room.username) + " · " + room.countLabel
+            room.kind + (if (room.username.isEmpty()) "" else " · @" + room.username) + " · " + room.countLabel,
+            room.photo
         )
     }
 
@@ -74,7 +75,7 @@ fun SearchScreen(nav: Nav, me: User) {
         else if (results.isEmpty()) Hint(if (query.trim().length < 3) "Ketik minimal 3 karakter" else "Belum ada hasil")
         LazyColumn(Modifier.fillMaxSize().padding(top = 8.dp)) {
             items(results.values.sortedBy { it.title.lowercase() }, key = { it.key }) { found ->
-                Row2(found.key, found.title, found.subtitle) { nav.go(found.screen) }
+                Row2(found.key, found.title, found.subtitle, photo = found.photo) { nav.go(found.screen) }
             }
         }
     }
