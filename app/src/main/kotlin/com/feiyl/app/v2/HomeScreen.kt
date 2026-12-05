@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
@@ -59,7 +60,7 @@ fun HomeScreen(nav: Nav, me: User, theme: Int, onTheme: (Int) -> Unit) {
             when (nav.tab) {
                 0 -> ChatList(nav, me)
                 1 -> Contacts(nav, me)
-                2 -> SettingsTab(theme, onTheme)
+                2 -> SettingsTab(nav, theme, onTheme)
                 else -> MyProfile(nav, me)
             }
         }
@@ -68,7 +69,7 @@ fun HomeScreen(nav: Nav, me: User, theme: Int, onTheme: (Int) -> Unit) {
 
 private data class Entry(
     val screen: Screen, val kind: Int, val seed: String, val title: String,
-    val last: String, val time: Long, val unread: Boolean, val photo: String = "", val chat: String = ""
+    val last: String, val time: Long, val unread: Boolean, val photo: String = "", val chat: String = "", val tags: List<String> = emptyList()
 )
 
 @Composable
@@ -113,7 +114,7 @@ private fun ChatList(nav: Nav, me: User) {
             Entry(
                 Screen.Chat(doc.id, other), 1, other, user?.title ?: oldName ?: "...",
                 doc.getString("last") ?: "Belum ada pesan", updated,
-                lastFrom != null && lastFrom != me.id && updated > read, user?.photo ?: "", doc.id
+                lastFrom != null && lastFrom != me.id && updated > read, user?.photo ?: "", doc.id, user?.tags ?: emptyList()
             )
         )
     }
@@ -123,7 +124,7 @@ private fun ChatList(nav: Nav, me: User) {
             Entry(
                 Screen.Group(room.id), if (room.isChannel) 3 else 2, room.id, room.title,
                 doc.getString("last") ?: "${room.kind} dibuat",
-                doc.time("updatedAt")?.time ?: 0L, false, room.photo, room.id
+                doc.time("updatedAt")?.time ?: 0L, false, room.photo, room.id, room.tags
             )
         )
     }
@@ -147,7 +148,7 @@ private fun ChatList(nav: Nav, me: User) {
                 Box {
                     Row2(
                         e.seed, e.title, mark + e.last, listTime(if (e.time == 0L) null else java.util.Date(e.time)), e.unread, e.photo,
-                        verifiedOf(if (e.kind == 1) e.seed else ""), onLongClick = { menuFor = e.chat }
+                        verifiedOf(if (e.kind == 1) e.seed else ""), onLongClick = { menuFor = e.chat }, tags = e.tags
                     ) {
                         nav.go(e.screen)
                     }
@@ -189,9 +190,12 @@ private fun Contacts(nav: Nav, me: User) {
 }
 
 @Composable
-private fun SettingsTab(theme: Int, onTheme: (Int) -> Unit) {
+private fun SettingsTab(nav: Nav, theme: Int, onTheme: (Int) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text("Tema", color = MaterialTheme.colorScheme.primary)
+        if (isTagOwner()) {
+            OutlinedButton(onClick = { nav.go(Screen.TagManager) }, modifier = Modifier.fillMaxWidth()) { Text("Tag Manager") }
+        }
         listOf("Ikut sistem", "Terang", "Gelap").forEachIndexed { index, label ->
             Row(
                 Modifier.fillMaxWidth().clickable { onTheme(index) }.padding(vertical = 4.dp),
@@ -244,15 +248,7 @@ private fun MyProfile(nav: Nav, me: User) {
             val verified = verifiedOf(me.id)
             TitleWithBadge(me.title, verified, style = MaterialTheme.typography.headlineSmall, badge = 22.dp)
             Text(if (me.online) "online" else "Tele Apps", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (me.tags.isNotEmpty()) Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                me.tags.filter { it in setOf("FAKE", "SCAME", "AUTHOR") }.forEach { tag ->
-                    val tint = when (tag) { "FAKE" -> Color(0xFFE45B67); "SCAME" -> Color(0xFFFF9D43); else -> Color(0xFF39A7E8) }
-                    Surface(color = tint.copy(alpha = .15f), shape = RoundedCornerShape(50)) {
-                        Text(tag, Modifier.padding(horizontal = 11.dp, vertical = 5.dp), color = tint,
-                            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
+            TagBadges(me.tags, Modifier.padding(top = 10.dp))
             if (!verified && Verified.isOwnerAccount()) {
                 Text(Verified.status.ifEmpty { "Centang biru owner belum aktif." },
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
