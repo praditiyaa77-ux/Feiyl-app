@@ -17,3 +17,17 @@ fun mediaUrl(name: String): String = MEDIA_URL.trimEnd('/') + "/m/" + name
  * Daftar yang sama HARUS ada di firestore.rules (fungsi ownerMail).
  */
 val OWNER_EMAILS = setOf("emypedia.id@gmail.com", "praditiyaa6@gmail.com", "praditiyaa77@gmail.com")
+
+
+/**
+ * ID numerik akun. Dibuat acak; keunikan dijaga oleh dokumen accountIds di Firestore
+ * dan mekanisme retry saat backfill. Email tidak dipakai sebagai sumber ID.
+ */
+private val accountIdRandom = java.security.SecureRandom()
+fun newAccountId(email: String?): String = (10000000 + accountIdRandom.nextInt(90000000)).toString()
+
+/**
+ * Belum ada nomor ID owner yang ditetapkan di source project. Biarkan kosong agar
+ * akun owner mendapatkan ID numerik acak seperti akun lainnya, bukan ID rekaan.
+ */
+val OWNER_ACCOUNT_IDS: Map<String, String> = emptyMap()
