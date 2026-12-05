@@ -35,7 +35,7 @@ class Pin(val id: String, val by: String, val at: Date?)
 data class Room(
     val id: String, val type: String, val title: String, val about: String, val username: String,
     val owner: String, val members: List<String>, val photo: String = "",
-    val admins: List<String> = emptyList(), val pinMembers: Boolean = false, val pin: Pin? = null
+    val admins: List<String> = emptyList(), val pinMembers: Boolean = false, val pin: Pin? = null, val tags: List<String> = emptyList()
 ) {
     /** Hak pin/unpin: owner dan admin selalu; anggota biasa hanya di group yang mengizinkan (bukan channel). */
     fun canPin(uid: String): Boolean = uid == owner || uid in admins || (!isChannel && pinMembers)
@@ -47,7 +47,7 @@ data class Room(
 
 fun DocumentSnapshot.toUser() = User(
     id, getString("username") ?: "", getString("name") ?: "", getString("about") ?: "",
-    getTimestamp("lastSeen")?.toDate(), getString("photo") ?: "", getString("accountId") ?: "", stringList("tags")
+    getTimestamp("lastSeen")?.toDate(), getString("photo") ?: "", getString("accountId") ?: "", stringList("tags").map { if (it == "SCAME") "SCAM" else it }.filter { it in listOf("FAKE", "SCAM", "AUTHOR") }
 )
 
 fun DocumentSnapshot.stringList(field: String): List<String> =
@@ -63,7 +63,7 @@ fun DocumentSnapshot.toPin(): Pin? {
 fun DocumentSnapshot.toRoom() = Room(
     id, getString("type") ?: "group", getString("title") ?: "", getString("about") ?: "",
     getString("username") ?: "", getString("owner") ?: "", stringList("members"),
-    getString("photo") ?: "", stringList("admins"), getBoolean("pinMembers") ?: false, toPin()
+    getString("photo") ?: "", stringList("admins"), getBoolean("pinMembers") ?: false, toPin(), stringList("tags").map { if (it == "SCAME") "SCAM" else it }.filter { it in listOf("FAKE", "SCAM", "AUTHOR") }
 )
 
 /** Pin satu pesan (menggantikan pin lama). Hanya field `pin` yang berubah, pesan tidak disentuh. */
