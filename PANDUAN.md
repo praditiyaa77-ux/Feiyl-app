@@ -1,4 +1,4 @@
-# Panduan pasang Feiyl 2.2 (langkah demi langkah)
+# Panduan pasang Feiyl 2.4 (langkah demi langkah)
 
 ## A. Amankan kunci tanda tangan (sekali saja)
 1. Ambil file `feiyl.keystore` lama kamu (dari zip lama). Simpan juga di tempat aman (flashdisk/password manager).
@@ -14,9 +14,9 @@
 Firebase Console -> Firestore Database -> Rules -> tempel isi `firestore.rules` -> Publish.
 
 ## C. Build APK
-GitHub -> Actions -> "Build Feiyl APK" -> Run workflow. Workflow mengunduh OpenMoji otomatis dan
+GitHub -> Actions -> "Build Feiyl APK" -> Run workflow. Workflow mengunduh Fluent Emoji otomatis dan
 memasukkannya ke APK. Kalau gagal di langkah "kunci tanda tangan", berarti secret belum diisi.
-Build di PC/Android Studio: jalankan dulu `bash tools/fetch-openmoji.sh`, simpan keystore di `app/`,
+Build di PC/Android Studio: jalankan dulu `bash tools/fetch-fluent-emoji.sh`, simpan keystore di `app/`,
 dan set `FEIYL_KEYSTORE_PASSWORD` di `~/.gradle/gradle.properties`.
 
 ## D. Aktifkan centang biru owner
