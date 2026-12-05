@@ -12,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.MetadataChanges
 
@@ -99,6 +100,10 @@ private fun SignedIn(uid: String, theme: Int, onTheme: (Int) -> Unit) {
     val nav = remember { Nav() }
     var me by remember { mutableStateOf<User?>(null) }
     var error by remember { mutableStateOf("") }
+    val context = LocalContext.current
+
+    // akun owner mengklaim centang biru; dicoba lagi tiap app kembali terlihat (mis. setelah verifikasi email)
+    LaunchedEffect(uid, foreground.value) { if (foreground.value) Verified.claimIfOwner(context) }
 
     DisposableEffect(uid) {
         val listener = db.collection("users").document(uid).addSnapshotListener(MetadataChanges.INCLUDE) { doc, e ->
