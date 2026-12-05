@@ -1,0 +1,253 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function feiylOwner() {
+      return signedIn() && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in ['emypedia.id@gmail.com', 'praditiyaa6@gmail.com', 'praditiyaa77@gmail.com'];
+    }
+    function validTags(tags) {
+      return tags is list && tags.size() <= 3 && tags.hasOnly(['FAKE', 'SCAM', 'AUTHOR']);
+    }
+
+    // nama file di server media: 32 hex + ekstensi
+    function okFile(v) { return v is string && v.matches('^[a-f0-9]{32}[.][a-z0-9]{2,4}$'); }
+    function okPhoto(v) { return v is string && (v == '' || okFile(v)); }
+
+    // pin pesan: field `pin` = {id, by, at}. Dicek hanya saat field pin berubah.
+    // Hapus pin (field hilang) selalu valid; pin baru harus atas nama sendiri, waktu server,
+    // dan menunjuk pesan yang benar-benar ada di percakapan itu (ID pesan lama tidak disentuh).
+    function okPin(col, id) {
+      let p = request.resource.data.get('pin', null);
+      return p == null
+        || (p is map
+            && p.keys().hasOnly(['id', 'by', 'at'])
+            && p.by == me()
+            && p.at == request.time
+            && p.id is string && p.id.size() > 0 && p.id.size() <= 40
+            && exists(/databases/$(database)/documents/$(col)/$(id)/messages/$(p.id)));
+    }
+
+    // pesan teks atau media (foto, video, pesan suara)
+    function okMsg() {
+      let d = request.resource.data;
+      let t = d.get('type', 'text');
+      return d.keys().hasAll(['from', 'text', 'at'])
+        && d.keys().hasOnly(['from', 'text', 'at', 'type', 'media', 'dur', 'w', 'h', 'thumb'])
+        && d.from == me()
+        && d.text is string && d.text.size() <= 4000
+        && t in ['text', 'image', 'video', 'voice']
+        && (t == 'text'
+            ? d.text.size() > 0 && d.keys().hasOnly(['from', 'text', 'at'])
+            : okFile(d.get('media', ''))
+              && okPhoto(d.get('thumb', ''))
+              && d.get('dur', 0) is int && d.get('dur', 0) >= 0 && d.get('dur', 0) <= 3600
+              && d.get('w', 0) is int && d.get('w', 0) >= 0 && d.get('w', 0) <= 10000
+              && d.get('h', 0) is int && d.get('h', 0) >= 0 && d.get('h', 0) <= 10000);
+    }
+
+    match /users/{uid} {
+      function okProfile() {
+        let d = request.resource.data;
+        return !d.keys().hasAny(['verified', 'isVerified', 'owner', 'isOwner', 'role'])
+            && d.get('name', '') is string && d.get('name', '').size() <= 40
+            && d.get('about', '') is string && d.get('about', '').size() <= 140
+            && okPhoto(d.get('photo', ''))
+            && (!('accountId' in d) || (d.accountId is string && d.accountId.matches('^[0-9]{4,64}$')));
+      }
+      // username di profil harus benar-benar milik akun ini
+      function ownsName() {
+        return getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username)).data.uid == me();
+      }
+      function ownsAccountId() {
+        return !('accountId' in request.resource.data)
+          || getAfter(/databases/$(database)/documents/accountIds/$(request.resource.data.accountId)).data.uid == me();
+      }
+
+      allow get: if signedIn();
+      allow create: if signedIn() && me() == uid && okProfile()
+                    && !request.resource.data.keys().hasAny(['tags'])
+                    && (!('username' in request.resource.data) || ownsName())
+                    && ownsAccountId();
+      allow update: if signedIn() && (
+        (me() == uid && okProfile()
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['username']) || ownsName())
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['accountId']) || !('accountId' in resource.data) || resource.data.accountId == '' || request.resource.data.accountId == resource.data.accountId)
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['tags'])
+          && ownsAccountId())
+        || (feiylOwner()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tags'])
+          && validTags(request.resource.data.get('tags', [])))
+      );
+
+      match /contacts/{other} {
+        allow read, write: if signedIn() && me() == uid;
+      }
+      match /archived/{chat} {
+        allow read, write: if signedIn() && me() == uid;
+      }
+    }
+
+    // Alias ID numerik publik. Dokumen hanya dapat dibuat oleh pemilik UID dan tidak dapat ditimpa.
+    match /accountIds/{accountId} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && accountId.matches('^[0-9]{4,64}$')
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == me()
+        && !exists(/databases/$(database)/documents/accountIds/$(accountId));
+      allow update, delete: if false;
+    }
+
+    // Centang biru. Satu-satunya sumber status verified.
+    // - Dibaca semua pengguna yang login (per dokumen, tidak bisa di-list).
+    // - Dibuat HANYA oleh akun owner: token Firebase harus email_verified = true dan email terdaftar.
+    //   Dokumen memakai UID pemiliknya, jadi UID itulah allowlist yang dipakai seterusnya.
+    // - Tidak bisa diubah / dihapus dari app mana pun. Mencabut/menambah manual lewat Firebase Console
+    //   (atau Admin SDK / backend VPS, yang tidak terikat rules).
+    match /verified/{uid} {
+      function ownerMail() {
+        return request.auth.token.email_verified == true
+          && request.auth.token.email.lower() in ['emypedia.id@gmail.com', 'praditiyaa6@gmail.com', 'praditiyaa77@gmail.com'];
+      }
+      allow get: if signedIn();
+      allow create: if signedIn() && me() == uid && ownerMail()
+                    && request.resource.data.keys().hasOnly(['role', 'at'])
+                    && request.resource.data.role == 'owner'
+                    && request.resource.data.at == request.time;
+      allow update, delete: if false;
+    }
+
+    // satu ruang nama untuk user, group, dan channel
+    match /usernames/{name} {
+      allow get: if signedIn();
+      allow list: if signedIn() && request.query.limit <= 20;
+      allow create: if signedIn() && name.matches('^[a-z0-9_]{3,20}$') && (
+        (request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == me())
+        || (request.resource.data.keys().hasOnly(['room'])
+            && getAfter(/databases/$(database)/documents/rooms/$(request.resource.data.room)).data.owner == me()
+            && getAfter(/databases/$(database)/documents/rooms/$(request.resource.data.room)).data.username == name)
+      );
+    }
+
+    // chat pribadi
+    match /chats/{chatId} {
+      allow read: if signedIn() && me() in resource.data.members;
+      allow create: if signedIn()
+                    && request.resource.data.members.size() == 2
+                    && me() in request.resource.data.members
+                    && chatId == request.resource.data.members[0] + '_' + request.resource.data.members[1];
+      // chat pribadi: kedua pengguna boleh pin dan unpin
+      allow update: if signedIn() && me() in resource.data.members
+                    && request.resource.data.members == resource.data.members
+                    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['pin'])
+                        || okPin('chats', chatId));
+
+      match /messages/{messageId} {
+        allow read: if signedIn()
+                    && me() in get(/databases/$(database)/documents/chats/$(chatId)).data.members;
+        allow create: if signedIn()
+                    && me() in get(/databases/$(database)/documents/chats/$(chatId)).data.members
+                    && okMsg();
+        // hanya pengirim yang boleh menghapus
+        allow delete: if signedIn() && resource.data.from == me()
+                    && me() in get(/databases/$(database)/documents/chats/$(chatId)).data.members;
+      }
+    }
+
+    // group dan channel
+    match /rooms/{roomId} {
+      function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      function isMember() { return me() in resource.data.members; }
+      function isOwner() { return resource.data.owner == me(); }
+      function isAdmin() { return me() in resource.data.get('admins', []); }
+      // owner dan admin selalu; anggota biasa hanya di group yang mengizinkan (channel: tidak pernah)
+      function canPin() {
+        return isOwner() || isAdmin()
+          || (resource.data.type == 'group' && resource.data.get('pinMembers', false) == true);
+      }
+      // admin harus anggota (maks 50); dipakai di setiap perubahan members/admins
+      function adminsOk() {
+        return request.resource.data.get('admins', []).hasOnly(request.resource.data.members)
+          && request.resource.data.get('admins', []).size() <= 50;
+      }
+
+      allow get: if signedIn() && (resource.data.username != '' || isMember() || feiylOwner());
+      allow list: if signedIn() && isMember();
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['type', 'title', 'about', 'username', 'owner', 'members', 'updatedAt', 'photo'])
+        && request.resource.data.type in ['group', 'channel']
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 64
+        && request.resource.data.about is string && request.resource.data.about.size() <= 255
+        && request.resource.data.owner == me()
+        && okPhoto(request.resource.data.get('photo', ''))
+        && request.resource.data.members == [me()]
+        && request.resource.data.username is string
+        && (request.resource.data.username == ''
+            || getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username)).data.room == roomId);
+
+      allow update: if signedIn() && (
+        // Tag khusus hanya dapat diubah oleh tiga owner Feiyl terverifikasi.
+        (feiylOwner() && resource.data.type == 'channel' && changed().hasOnly(['tags']) && validTags(request.resource.data.get('tags', [])))
+        || // pemilik: kelola anggota, admin, izin pin, dan kirim pesan
+        (isOwner()
+          && changed().hasOnly(['members', 'last', 'lastFrom', 'updatedAt', 'photo', 'admins', 'pinMembers'])
+          && okPhoto(request.resource.data.get('photo', ''))
+          && me() in request.resource.data.members
+          && request.resource.data.members.size() <= 1000
+          && adminsOk()
+          && request.resource.data.get('pinMembers', false) is bool)
+        // ganti ringkasan setelah pesan terakhir dihapus
+        || (isMember() && (isAdmin() || resource.data.get('lastFrom', '') == me())
+          && changed().hasOnly(['last'])
+          && request.resource.data.last == 'Pesan dihapus')
+        // pin / unpin pesan: hanya field pin yang berubah
+        || (isMember() && canPin()
+          && changed().hasOnly(['pin'])
+          && okPin('rooms', roomId))
+        // bersihkan pin yang menggantung: pesannya sudah tidak ada, siapa pun anggota boleh menghapus field pin
+        || (isMember()
+          && changed().hasOnly(['pin'])
+          && !('pin' in request.resource.data)
+          && !exists(/databases/$(database)/documents/rooms/$(roomId)/messages/$(resource.data.pin.id)))
+        // anggota group: hanya ringkasan pesan terakhir
+        || (isMember() && resource.data.type == 'group'
+          && changed().hasOnly(['last', 'lastFrom', 'updatedAt'])
+          && request.resource.data.lastFrom == me())
+        // gabung sendiri ke group/channel publik
+        || (!isMember() && resource.data.username != ''
+          && changed().hasOnly(['members'])
+          && request.resource.data.members.size() == resource.data.members.size() + 1
+          && request.resource.data.members.size() <= 1000
+          && request.resource.data.members.hasAll(resource.data.members)
+          && me() in request.resource.data.members)
+        // keluar sendiri
+        || (isMember() && !isOwner()
+          && changed().hasOnly(['members', 'admins'])
+          && request.resource.data.members.size() == resource.data.members.size() - 1
+          && resource.data.members.hasAll(request.resource.data.members)
+          && !(me() in request.resource.data.members)
+          && adminsOk())
+      );
+
+      match /messages/{messageId} {
+        function room() { return get(/databases/$(database)/documents/rooms/$(roomId)).data; }
+
+        allow read: if signedIn() && me() in room().members;
+        allow create: if signedIn()
+          && me() in room().members
+          && (room().type == 'group' || room().owner == me())
+          && okMsg()
+          && request.resource.data.at == request.time;
+        // pengirim, pemilik, atau admin
+        allow delete: if signedIn()
+          && me() in room().members
+          && (resource.data.from == me() || room().owner == me() || me() in room().get('admins', []));
+      }
+    }
+  }
+}
