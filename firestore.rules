@@ -4,11 +4,34 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function me() { return request.auth.uid; }
 
+    // nama file di server media: 32 hex + ekstensi
+    function okFile(v) { return v is string && v.matches('^[a-f0-9]{32}[.][a-z0-9]{2,4}$'); }
+    function okPhoto(v) { return v is string && (v == '' || okFile(v)); }
+
+    // pesan teks atau media (foto, video, pesan suara)
+    function okMsg() {
+      let d = request.resource.data;
+      let t = d.get('type', 'text');
+      return d.keys().hasAll(['from', 'text', 'at'])
+        && d.keys().hasOnly(['from', 'text', 'at', 'type', 'media', 'dur', 'w', 'h', 'thumb'])
+        && d.from == me()
+        && d.text is string && d.text.size() <= 4000
+        && t in ['text', 'image', 'video', 'voice']
+        && (t == 'text'
+            ? d.text.size() > 0 && d.keys().hasOnly(['from', 'text', 'at'])
+            : okFile(d.get('media', ''))
+              && okPhoto(d.get('thumb', ''))
+              && d.get('dur', 0) is int && d.get('dur', 0) >= 0 && d.get('dur', 0) <= 3600
+              && d.get('w', 0) is int && d.get('w', 0) >= 0 && d.get('w', 0) <= 10000
+              && d.get('h', 0) is int && d.get('h', 0) >= 0 && d.get('h', 0) <= 10000);
+    }
+
     match /users/{uid} {
       function okProfile() {
         let d = request.resource.data;
         return d.get('name', '') is string && d.get('name', '').size() <= 40
-            && d.get('about', '') is string && d.get('about', '').size() <= 140;
+            && d.get('about', '') is string && d.get('about', '').size() <= 140
+            && okPhoto(d.get('photo', ''));
       }
       // username di profil harus benar-benar milik akun ini
       function ownsName() {
@@ -53,9 +76,7 @@ service cloud.firestore {
                     && me() in get(/databases/$(database)/documents/chats/$(chatId)).data.members;
         allow create: if signedIn()
                     && me() in get(/databases/$(database)/documents/chats/$(chatId)).data.members
-                    && request.resource.data.from == me()
-                    && request.resource.data.text is string
-                    && request.resource.data.text.size() <= 4000;
+                    && okMsg();
       }
     }
 
@@ -69,12 +90,13 @@ service cloud.firestore {
       allow list: if signedIn() && isMember();
 
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['type', 'title', 'about', 'username', 'owner', 'members', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['type', 'title', 'about', 'username', 'owner', 'members', 'updatedAt', 'photo'])
         && request.resource.data.type in ['group', 'channel']
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 64
         && request.resource.data.about is string && request.resource.data.about.size() <= 255
         && request.resource.data.owner == me()
+        && okPhoto(request.resource.data.get('photo', ''))
         && request.resource.data.members == [me()]
         && request.resource.data.username is string
         && (request.resource.data.username == ''
@@ -83,7 +105,8 @@ service cloud.firestore {
       allow update: if signedIn() && (
         // pemilik: kelola anggota dan kirim pesan
         (isOwner()
-          && changed().hasOnly(['members', 'last', 'lastFrom', 'updatedAt'])
+          && changed().hasOnly(['members', 'last', 'lastFrom', 'updatedAt', 'photo'])
+          && okPhoto(request.resource.data.get('photo', ''))
           && me() in request.resource.data.members
           && request.resource.data.members.size() <= 1000)
         // anggota group: hanya ringkasan pesan terakhir
@@ -112,12 +135,8 @@ service cloud.firestore {
         allow create: if signedIn()
           && me() in room().members
           && (room().type == 'group' || room().owner == me())
-          && request.resource.data.keys().hasOnly(['from', 'text', 'at'])
-          && request.resource.data.from == me()
-          && request.resource.data.at == request.time
-          && request.resource.data.text is string
-          && request.resource.data.text.size() > 0
-          && request.resource.data.text.size() <= 4000;
+          && okMsg()
+          && request.resource.data.at == request.time;
       }
     }
   }
