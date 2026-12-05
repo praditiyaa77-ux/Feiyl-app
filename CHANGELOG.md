@@ -1,3 +1,12 @@
+## 2.4 (versionCode 6)
+- Profil dirapikan dengan hierarki ala Telegram/iOS, kartu informasi rounded, ID numerik, dan tag profil.
+- ID owner: 1111 (emypedia.id@gmail.com), 2222 (praditiyaa6@gmail.com), 1122 (praditiyaa77@gmail.com).
+- ID pengguna baru 7 digit pada 2026; panjang bertambah satu digit tiap tahun. Peluang ID berpola cantik 3,8%.
+- Alias accountIds untuk pencarian ID numerik; ID yang sudah terbit tidak dapat diubah lewat aplikasi.
+- Emoji picker di kolom chat; artwork lokal beralih ke Fluent Emoji 3D.
+- Ikon fungsional tetap vector, bukan emoji Unicode.
+- WAJIB publish firestore.rules terbaru sebelum update APK.
+
 # Changelog
 
 ## 2.3 (versionCode 5)
