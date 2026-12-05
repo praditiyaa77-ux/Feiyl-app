@@ -36,8 +36,8 @@ jobs:
           fi
           echo "$KEYSTORE_B64" | base64 -d > app/feiyl.keystore
 
-      - name: Unduh emoji OpenMoji (disimpan lokal di APK)
-        run: bash tools/fetch-openmoji.sh
+      - name: Unduh Fluent Emoji 3D (disimpan lokal di APK)
+        run: bash tools/fetch-fluent-emoji.sh
 
       - run: gradle :app:assembleDebug --stacktrace
         env:
