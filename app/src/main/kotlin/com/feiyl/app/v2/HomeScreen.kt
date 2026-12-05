@@ -123,7 +123,10 @@ private fun ChatList(nav: Nav, me: User) {
         LazyColumn(Modifier.fillMaxSize()) {
             items(shown, key = { it.kind.toString() + it.seed }) { e ->
                 val mark = when (e.kind) { 2 -> "👥 "; 3 -> "📢 "; else -> "" }
-                Row2(e.seed, e.title, mark + e.last, listTime(if (e.time == 0L) null else java.util.Date(e.time)), e.unread, e.photo) {
+                Row2(
+                    e.seed, e.title, mark + e.last, listTime(if (e.time == 0L) null else java.util.Date(e.time)), e.unread, e.photo,
+                    verifiedOf(if (e.kind == 1) e.seed else "")
+                ) {
                     nav.go(e.screen)
                 }
             }
@@ -146,7 +149,7 @@ private fun Contacts(nav: Nav, me: User) {
         else if (ids.isEmpty()) item { Hint("Belum ada kontak. Cari username teman, lalu tekan Simpan kontak.") }
         items(ids, key = { it }) { id ->
             val user = userOf(id)
-            Row2(id, user?.title ?: "...", if (user == null) "" else "@" + user.username, photo = user?.photo ?: "") {
+            Row2(id, user?.title ?: "...", if (user == null) "" else "@" + user.username, photo = user?.photo ?: "", verified = verifiedOf(id)) {
                 nav.go(Screen.Profile(id))
             }
         }
@@ -167,9 +170,31 @@ private fun SettingsTab(theme: Int, onTheme: (Int) -> Unit) {
             }
         }
         HorizontalDivider(Modifier.padding(vertical = 16.dp))
-        Text("Feiyl App! versi 2.1", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val context = LocalContext.current
+        var licenses by remember { mutableStateOf(false) }
+        // versi dibaca dari build.gradle supaya selalu sinkron
+        val version = remember {
+            try { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
+        }
+        Text("Feiyl App! versi $version", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TextButton({ licenses = true }) { Text("Lisensi dan atribusi") }
+        if (licenses) AlertDialog(
+            onDismissRequest = { licenses = false },
+            title = { Text("Lisensi dan atribusi") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text("Emoji: OpenMoji, proyek emoji dan ikon open-source dari HfG Schwäbisch Gmünd (openmoji.org).")
+                    Spacer(Modifier.height(8.dp))
+                    Text("Artwork OpenMoji berlisensi Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0): creativecommons.org/licenses/by-sa/4.0")
+                    Spacer(Modifier.height(8.dp))
+                    Text("Gambar emoji dipakai apa adanya dan tidak diubah.")
+                }
+            },
+            confirmButton = { TextButton({ licenses = false }) { Text("Tutup") } }
+        )
         TextButton({
             Users.clear()
+            Verified.clear()
             auth.signOut()
         }) { Text("Keluar akun", color = MaterialTheme.colorScheme.error) }
     }
@@ -186,7 +211,7 @@ private fun MyProfile(nav: Nav, me: User) {
         if (Media.pending > 0) LinearProgressIndicator(Modifier.fillMaxWidth())
         Avatar(me.id, me.title, 96.dp, me.photo, onClick = if (me.photo.isNotEmpty()) ({ viewPhoto = true }) else null)
         Spacer(Modifier.height(10.dp))
-        Text(me.title, style = MaterialTheme.typography.headlineSmall)
+        TitleWithBadge(me.title, verifiedOf(me.id), style = MaterialTheme.typography.headlineSmall, badge = 22.dp)
         PhotoButtons(
             me.photo.isNotEmpty(), { Media.setUserPhoto(context, me.id, it) },
             { Media.saveUserPhoto(context, me.id, "") }
@@ -208,7 +233,7 @@ fun InfoItem(label: String, value: String, onClick: (() -> Unit)?) {
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(vertical = 8.dp)
     ) {
-        Text(value)
+        EmojiText(value)
         Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
