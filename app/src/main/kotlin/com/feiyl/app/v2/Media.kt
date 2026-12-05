@@ -222,6 +222,35 @@ object Media {
         }
     }
 
+    /** Hapus file di server. Server hanya mengizinkan pengunggahnya. */
+    fun deleteFiles(context: Context, names: List<String>) {
+        val app = context.applicationContext
+        scope.launch {
+            try {
+                val token = idToken()
+                val failed = withContext(Dispatchers.IO) {
+                    names.count { name ->
+                        val conn = URL(mediaUrl(name)).openConnection() as HttpURLConnection
+                        try {
+                            conn.requestMethod = "DELETE"
+                            conn.connectTimeout = 15_000
+                            conn.readTimeout = 30_000
+                            conn.setRequestProperty("Authorization", "Bearer $token")
+                            conn.responseCode != 200
+                        } finally {
+                            conn.disconnect()
+                        }
+                    }
+                }
+                if (failed > 0) app.toast("Pesan terhapus, tapi file di server tidak bisa dihapus")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                app.toast("Pesan terhapus, tapi file di server tidak bisa dihapus")
+            }
+        }
+    }
+
     private suspend fun uploadBytes(kind: String, mime: String, bytes: ByteArray): String =
         upload(kind, mime, bytes.size.toLong()) { bytes.inputStream() }
 
