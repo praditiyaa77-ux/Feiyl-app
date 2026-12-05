@@ -21,14 +21,17 @@ val auth: FirebaseAuth get() = FirebaseAuth.getInstance()
 
 val HANDLE = Regex("^[a-z0-9_]{3,20}$")
 
-data class User(val id: String, val username: String, val name: String, val about: String, val lastSeen: Date?) {
+data class User(
+    val id: String, val username: String, val name: String, val about: String, val lastSeen: Date?,
+    val photo: String = ""
+) {
     val title: String get() = name.ifBlank { username.ifBlank { "Tanpa nama" } }
     val online: Boolean get() = lastSeen != null && System.currentTimeMillis() - lastSeen.time < 90_000
 }
 
 data class Room(
     val id: String, val type: String, val title: String, val about: String, val username: String,
-    val owner: String, val members: List<String>
+    val owner: String, val members: List<String>, val photo: String = ""
 ) {
     val isChannel: Boolean get() = type == "channel"
     val kind: String get() = if (isChannel) "Channel" else "Group"
@@ -37,7 +40,7 @@ data class Room(
 
 fun DocumentSnapshot.toUser() = User(
     id, getString("username") ?: "", getString("name") ?: "", getString("about") ?: "",
-    getTimestamp("lastSeen")?.toDate()
+    getTimestamp("lastSeen")?.toDate(), getString("photo") ?: ""
 )
 
 fun DocumentSnapshot.stringList(field: String): List<String> =
@@ -45,7 +48,8 @@ fun DocumentSnapshot.stringList(field: String): List<String> =
 
 fun DocumentSnapshot.toRoom() = Room(
     id, getString("type") ?: "group", getString("title") ?: "", getString("about") ?: "",
-    getString("username") ?: "", getString("owner") ?: "", stringList("members")
+    getString("username") ?: "", getString("owner") ?: "", stringList("members"),
+    getString("photo") ?: ""
 )
 
 fun DocumentSnapshot.time(field: String): Date? =
@@ -55,17 +59,28 @@ fun DocumentSnapshot.time(field: String): Date? =
 object Users {
     val cache = mutableStateMapOf<String, User>()
     private val loading = mutableSetOf<String>()
+    private val fetched = mutableMapOf<String, Long>()
 
+    /** Ambil ulang kalau data sudah lebih dari 5 menit, supaya foto/nama baru ikut muncul. */
     fun load(uid: String) {
-        if (uid.isEmpty() || uid in cache || !loading.add(uid)) return
+        if (uid.isEmpty()) return
+        val now = System.currentTimeMillis()
+        if (uid in cache && now - (fetched[uid] ?: 0L) < 300_000L) return
+        if (!loading.add(uid)) return
         db.collection("users").document(uid).get()
-            .addOnSuccessListener { if (it.exists()) cache[uid] = it.toUser() }
+            .addOnSuccessListener {
+                if (it.exists()) {
+                    cache[uid] = it.toUser()
+                    fetched[uid] = now
+                }
+            }
             .addOnCompleteListener { loading.remove(uid) }
     }
 
     fun clear() {
         cache.clear()
         loading.clear()
+        fetched.clear()
     }
 }
 
@@ -93,21 +108,48 @@ fun openPrivateChat(context: Context, me: User, other: User, done: (String) -> U
         .addOnFailureListener { context.toast(explain(it)) }
 }
 
+/** Tujuan pesan: chat pribadi ("chats") atau group/channel ("rooms"). */
+class Dest(val collection: String, val id: String, val uid: String)
+
+/** Isi pesan. type: text | image | video | voice. File media disimpan sebagai nama file di server media. */
+class Outgoing(
+    val type: String, val text: String = "", val media: String = "", val thumb: String = "",
+    val dur: Int = 0, val w: Int = 0, val h: Int = 0
+) {
+    val preview: String get() = when (type) {
+        "image" -> "📷 Foto"
+        "video" -> "🎥 Video"
+        "voice" -> "🎤 Pesan suara"
+        else -> text.take(80)
+    }
+}
+
 /** Kirim pesan sekaligus update ringkasan di daftar chat. */
-fun sendMessage(context: Context, collection: String, id: String, uid: String, text: String) {
-    val parent = db.collection(collection).document(id)
+fun sendOutgoing(context: Context, t: Dest, m: Outgoing) {
+    val parent = db.collection(t.collection).document(t.id)
+    val data = mutableMapOf<String, Any>("from" to t.uid, "text" to m.text, "at" to FieldValue.serverTimestamp())
+    if (m.type != "text") {
+        data["type"] = m.type
+        data["media"] = m.media
+        if (m.thumb.isNotEmpty()) data["thumb"] = m.thumb
+        if (m.dur > 0) data["dur"] = m.dur
+        if (m.w > 0 && m.h > 0) {
+            data["w"] = m.w
+            data["h"] = m.h
+        }
+    }
     val batch = db.batch()
-    batch.set(
-        parent.collection("messages").document(),
-        mapOf("from" to uid, "text" to text, "at" to FieldValue.serverTimestamp())
-    )
+    batch.set(parent.collection("messages").document(), data)
     batch.set(
         parent,
-        mapOf("last" to text.take(80), "lastFrom" to uid, "updatedAt" to FieldValue.serverTimestamp()),
+        mapOf("last" to m.preview, "lastFrom" to t.uid, "updatedAt" to FieldValue.serverTimestamp()),
         SetOptions.merge()
     )
     batch.commit().addOnFailureListener { context.toast("Gagal kirim. " + explain(it)) }
 }
+
+fun sendMessage(context: Context, collection: String, id: String, uid: String, text: String) =
+    sendOutgoing(context, Dest(collection, id, uid), Outgoing("text", text))
 
 fun explain(e: Exception): String =
     if (e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED)
