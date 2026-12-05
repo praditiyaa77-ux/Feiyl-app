@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Hidden.load(this)
         val prefs = getSharedPreferences("feiyl", Context.MODE_PRIVATE)
         setContent {
             var theme by remember { mutableIntStateOf(prefs.getInt("theme", 0)) }
