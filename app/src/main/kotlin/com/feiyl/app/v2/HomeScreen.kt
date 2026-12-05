@@ -64,7 +64,7 @@ fun HomeScreen(nav: Nav, me: User, theme: Int, onTheme: (Int) -> Unit) {
 
 private data class Entry(
     val screen: Screen, val kind: Int, val seed: String, val title: String,
-    val last: String, val time: Long, val unread: Boolean
+    val last: String, val time: Long, val unread: Boolean, val photo: String = ""
 )
 
 @Composable
@@ -96,7 +96,7 @@ private fun ChatList(nav: Nav, me: User) {
             Entry(
                 Screen.Chat(doc.id, other), 1, other, user?.title ?: oldName ?: "...",
                 doc.getString("last") ?: "Belum ada pesan", updated,
-                lastFrom != null && lastFrom != me.id && updated > read
+                lastFrom != null && lastFrom != me.id && updated > read, user?.photo ?: ""
             )
         )
     }
@@ -106,7 +106,7 @@ private fun ChatList(nav: Nav, me: User) {
             Entry(
                 Screen.Group(room.id), if (room.isChannel) 3 else 2, room.id, room.title,
                 doc.getString("last") ?: "${room.kind} dibuat",
-                doc.time("updatedAt")?.time ?: 0L, false
+                doc.time("updatedAt")?.time ?: 0L, false, room.photo
             )
         )
     }
@@ -123,7 +123,7 @@ private fun ChatList(nav: Nav, me: User) {
         LazyColumn(Modifier.fillMaxSize()) {
             items(shown, key = { it.kind.toString() + it.seed }) { e ->
                 val mark = when (e.kind) { 2 -> "👥 "; 3 -> "📢 "; else -> "" }
-                Row2(e.seed, e.title, mark + e.last, listTime(if (e.time == 0L) null else java.util.Date(e.time)), e.unread) {
+                Row2(e.seed, e.title, mark + e.last, listTime(if (e.time == 0L) null else java.util.Date(e.time)), e.unread, e.photo) {
                     nav.go(e.screen)
                 }
             }
@@ -146,7 +146,9 @@ private fun Contacts(nav: Nav, me: User) {
         else if (ids.isEmpty()) item { Hint("Belum ada kontak. Cari username teman, lalu tekan Simpan kontak.") }
         items(ids, key = { it }) { id ->
             val user = userOf(id)
-            Row2(id, user?.title ?: "...", if (user == null) "" else "@" + user.username) { nav.go(Screen.Profile(id)) }
+            Row2(id, user?.title ?: "...", if (user == null) "" else "@" + user.username, photo = user?.photo ?: "") {
+                nav.go(Screen.Profile(id))
+            }
         }
     }
 }
@@ -165,7 +167,7 @@ private fun SettingsTab(theme: Int, onTheme: (Int) -> Unit) {
             }
         }
         HorizontalDivider(Modifier.padding(vertical = 16.dp))
-        Text("Feiyl App! versi 2.0", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Feiyl App! versi 2.1", color = MaterialTheme.colorScheme.onSurfaceVariant)
         TextButton({
             Users.clear()
             auth.signOut()
@@ -176,13 +178,19 @@ private fun SettingsTab(theme: Int, onTheme: (Int) -> Unit) {
 @Composable
 private fun MyProfile(nav: Nav, me: User) {
     val context = LocalContext.current
+    var viewPhoto by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Avatar(me.id, me.title, 96.dp)
+        if (Media.pending > 0) LinearProgressIndicator(Modifier.fillMaxWidth())
+        Avatar(me.id, me.title, 96.dp, me.photo, onClick = if (me.photo.isNotEmpty()) ({ viewPhoto = true }) else null)
         Spacer(Modifier.height(10.dp))
         Text(me.title, style = MaterialTheme.typography.headlineSmall)
+        PhotoButtons(
+            me.photo.isNotEmpty(), { Media.setUserPhoto(context, me.id, it) },
+            { Media.saveUserPhoto(context, me.id, "") }
+        )
         Spacer(Modifier.height(12.dp))
         InfoItem("Username", "@" + me.username) { context.copy("Username", "@" + me.username) }
         InfoItem("ID akun (ketuk untuk salin)", me.id) { context.copy("ID", me.id) }
@@ -190,6 +198,7 @@ private fun MyProfile(nav: Nav, me: User) {
         Spacer(Modifier.height(12.dp))
         Button({ nav.go(Screen.EditProfile) }) { Text("Edit profil") }
     }
+    if (viewPhoto && me.photo.isNotEmpty()) ImageViewer(me.photo) { viewPhoto = false }
 }
 
 @Composable
