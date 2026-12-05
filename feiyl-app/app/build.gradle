@@ -1,0 +1,69 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'org.jetbrains.kotlin.plugin.compose'
+    id 'com.google.gms.google-services'
+}
+
+android {
+    namespace 'com.feiyl.app'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.feiyl.app'
+        minSdk 24
+        targetSdk 34
+        versionCode 7
+        versionName '2.5'
+    }
+    // Kunci tanda tangan TIDAK lagi ditulis di source. Password dibaca dari environment (GitHub Secrets)
+    // atau ~/.gradle/gradle.properties. File feiyl.keystore juga tidak ikut repo (lihat .gitignore).
+    // Tanpa keduanya build tetap jalan memakai debug key bawaan Android, tapi APK-nya tidak bisa
+    // menimpa instalasi lama (tanda tangan beda).
+    def keystoreFile = file('feiyl.keystore')
+    def keystorePass = System.getenv('FEIYL_KEYSTORE_PASSWORD') ?: project.findProperty('FEIYL_KEYSTORE_PASSWORD')
+    def keyPass = System.getenv('FEIYL_KEY_PASSWORD') ?: project.findProperty('FEIYL_KEY_PASSWORD') ?: keystorePass
+    def canSign = keystoreFile.exists() && keystorePass
+    if (!canSign) logger.warn('PERINGATAN: feiyl.keystore / FEIYL_KEYSTORE_PASSWORD tidak ada, memakai debug key bawaan.')
+    signingConfigs {
+        if (canSign) {
+            feiyl {
+                storeFile keystoreFile
+                storePassword keystorePass
+                keyAlias 'feiyl'
+                keyPassword keyPass
+            }
+        }
+    }
+    buildTypes {
+        debug { if (canSign) signingConfig signingConfigs.feiyl }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+        freeCompilerArgs += [
+            '-opt-in=androidx.compose.material3.ExperimentalMaterial3Api',
+            '-opt-in=androidx.compose.foundation.ExperimentalFoundationApi'
+        ]
+    }
+    buildFeatures { compose true }
+    // Kode Kotlin ada di src/main/kotlin; file Java versi lama (kalau masih ada di repo) diabaikan
+    sourceSets { main { java.srcDirs = ['src/main/kotlin'] } }
+}
+
+dependencies {
+    implementation platform('androidx.compose:compose-bom:2024.12.01')
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.foundation:foundation'
+    implementation 'androidx.compose.animation:animation'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.material:material-icons-core'
+    implementation 'androidx.activity:activity-compose:1.9.3'
+    implementation 'androidx.core:core:1.15.0'
+    implementation 'io.coil-kt:coil-compose:2.7.0'
+    implementation platform('com.google.firebase:firebase-bom:33.7.0')
+    implementation 'com.google.firebase:firebase-auth'
+    implementation 'com.google.firebase:firebase-firestore'
+}
