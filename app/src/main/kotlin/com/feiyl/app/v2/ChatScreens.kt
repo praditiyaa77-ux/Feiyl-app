@@ -63,7 +63,7 @@ private fun messagesOf(collection: String, id: String, limit: Int = 100): Messag
 @Composable
 private fun ChatHeader(
     seed: String, title: String, subtitle: String, photo: String, verified: Boolean,
-    onBack: () -> Unit, onClick: () -> Unit
+    onBack: () -> Unit, onClick: () -> Unit, tags: List<String> = emptyList()
 ) {
     TopAppBar(
         navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali") } },
@@ -73,6 +73,7 @@ private fun ChatHeader(
                 Spacer(Modifier.width(10.dp))
                 Column {
                     TitleWithBadge(title, verified, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, badge = 17.dp)
+                    TagBadges(tags)
                     Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
             }
@@ -182,10 +183,13 @@ private fun MessageList(
                         }
                         if (showSender && !mine) {
                             val sender = userOf(from)
-                            TitleWithBadge(
-                                sender?.title ?: "...", verifiedOf(from), fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary, badge = 14.dp
-                            )
+                            Column {
+                                TitleWithBadge(
+                                    sender?.title ?: "...", verifiedOf(from), fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary, badge = 14.dp
+                                )
+                                if (sender != null) TagBadges(sender.tags)
+                            }
                         }
                         when {
                             type == "image" && media.isNotEmpty() -> ImageBody(media, w, h, openMenu) { viewImage = media }
@@ -398,9 +402,8 @@ fun PrivateChatScreen(nav: Nav, me: User, chatId: String, other: String) {
 
     Column(Modifier.fillMaxSize()) {
         val status = if (tick >= 0) statusText(partner) else ""
-        ChatHeader(other, partner?.title ?: "...", status, partner?.photo ?: "", verifiedOf(other), { nav.back() }) {
-            nav.go(Screen.Profile(other))
-        }
+        ChatHeader(other, partner?.title ?: "...", status, partner?.photo ?: "", verifiedOf(other),
+            { nav.back() }, { nav.go(Screen.Profile(other)) }, partner?.tags ?: emptyList())
         PinnedBanner("chats", chatId, pin, true, { id ->
             if (messages.docs.none { it.id == id }) limit = 1000
             jump = id
@@ -450,7 +453,7 @@ fun RoomScreen(nav: Nav, me: User, roomId: String) {
             BackBar("") { nav.back() }
             Hint(state.error.ifEmpty { "Memuat..." })
         } else {
-        ChatHeader(room.id, room.title, room.countLabel, room.photo, false, { nav.back() }) { nav.go(Screen.RoomInfo(roomId)) }
+        ChatHeader(room.id, room.title, room.countLabel, room.photo, false, { nav.back() }, { nav.go(Screen.RoomInfo(roomId)) }, room.tags)
         if (state.confirmedMember) {
             val messages = messagesOf("rooms", roomId, limit)
             // channel: owner/admin saja; group: owner/admin, atau anggota bila diizinkan pemilik
