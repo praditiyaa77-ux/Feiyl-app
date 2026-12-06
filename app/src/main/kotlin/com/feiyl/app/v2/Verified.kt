@@ -165,7 +165,7 @@ fun VerifiedBadge(size: Dp = 16.dp, modifier: Modifier = Modifier) {
 fun TitleWithBadge(
     text: String, verified: Boolean, modifier: Modifier = Modifier, style: TextStyle = LocalTextStyle.current,
     fontSize: TextUnit = TextUnit.Unspecified, fontWeight: FontWeight? = null, color: Color = Color.Unspecified,
-    badge: Dp = 16.dp, maxLines: Int = 1
+    badge: Dp = 16.dp, maxLines: Int = 1, tags: List<String> = emptyList()
 ) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         EmojiText(
@@ -175,6 +175,10 @@ fun TitleWithBadge(
         if (verified) {
             Spacer(Modifier.width(4.dp))
             VerifiedBadge(badge)
+        }
+        tags.map { if (it == "SCAME") "SCAM" else it }.distinct().filter { it in listOf("SCAM", "FAKE", "AUTHOR") }.forEach { tag ->
+            Spacer(Modifier.width(4.dp))
+            TagLabel(tag, compact = badge < 16.dp)
         }
     }
 }
