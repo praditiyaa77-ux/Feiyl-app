@@ -1,5 +1,11 @@
 # Feiyl App Changelog
 
+## v2.7.4
+- Artikel: tiga tingkat heading, tabel, toggle block, checklist, garis pemisah.
+
+## v2.7.3
+- Tombol format cepat di editor artikel.
+
 ## v2.7.2
 - Header chat gaya iOS (nama dan status di tengah, foto di kanan), bar atas lebih ringkas, jarak kosong dirapatkan, keyboard dan panel emoji tidak tampil bersamaan.
 
