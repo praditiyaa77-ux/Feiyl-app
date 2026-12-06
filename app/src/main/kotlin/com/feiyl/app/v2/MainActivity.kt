@@ -115,7 +115,7 @@ private fun SignedIn(uid: String, theme: Int, onTheme: (Int) -> Unit) {
                 && (!doc.metadata.hasPendingWrites() || me?.username?.isNotEmpty() == true)
             ) {
                 val user = doc.toUser()
-                if (user.username.isNotEmpty() && user.accountId.isBlank()) assignAccountIdIfMissing(uid, auth.currentUser?.email)
+                if (user.username.isNotEmpty()) assignAccountIdIfMissing(uid, auth.currentUser?.email)
                 me = user
                 if (!doc.metadata.hasPendingWrites() && user.username.isNotEmpty()) {
                     val first = Users.cache[uid] == null
