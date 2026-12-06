@@ -7,6 +7,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          lfs: true
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -36,8 +38,10 @@ jobs:
           fi
           echo "$KEYSTORE_B64" | base64 -d > app/feiyl.keystore
 
-      - name: Unduh Fluent Emoji 3D (disimpan lokal di APK)
-        run: bash tools/fetch-fluent-emoji.sh
+      - name: Verifikasi font Apple Emoji
+        run: |
+          test -s app/src/main/assets/fonts/AppleColorEmoji-Linux.ttf
+          ls -lh app/src/main/assets/fonts/AppleColorEmoji-Linux.ttf
 
       - run: gradle :app:assembleDebug --stacktrace
         env:
