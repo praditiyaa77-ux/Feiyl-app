@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -72,8 +73,7 @@ private fun ChatHeader(
                 Avatar(seed, title, 36.dp, photo)
                 Spacer(Modifier.width(9.dp))
                 Column(horizontalAlignment = Alignment.Start) {
-                    TitleWithBadge(title, verified, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, badge = 16.dp)
-                    TagBadges(tags)
+                    TitleWithBadge(title, verified, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, badge = 16.dp, tags = tags)
                     Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
             }
@@ -121,7 +121,7 @@ private fun MessageList(
     LaunchedEffect(newest?.id) {
         if (newest != null && (state.firstVisibleItemIndex <= 2 || newest.getString("from") == me)) state.scrollToItem(0)
     }
-    Box(modifier) {
+    Box(modifier.background(MaterialTheme.colorScheme.background)) {
         if (messages.error.isNotEmpty()) Hint(messages.error)
         else if (docs.isEmpty()) Hint("Belum ada pesan")
         LazyColumn(Modifier.fillMaxSize(), state = state, reverseLayout = true, contentPadding = PaddingValues(10.dp)) {
@@ -142,7 +142,7 @@ private fun MessageList(
                     otherRead != null && at != null && otherRead >= at.time -> "  ✓✓"
                     else -> "  ✓"
                 }
-                var bubble = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+                var bubble = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
                 if (flash == doc.id) bubble = lerp(bubble, MaterialTheme.colorScheme.primary, 0.4f)
                 val pinned = doc.id == pins.pinnedId
                 val canAct = pins.canPin && !doc.metadata.hasPendingWrites()
@@ -187,9 +187,8 @@ private fun MessageList(
                             Column {
                                 TitleWithBadge(
                                     sender?.title ?: "...", verifiedOf(from), fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary, badge = 14.dp
+                                    color = MaterialTheme.colorScheme.primary, badge = 14.dp, tags = sender?.tags ?: emptyList()
                                 )
-                                if (sender != null) TagBadges(sender.tags)
                             }
                         }
                         when {
@@ -283,7 +282,7 @@ private fun Composer(target: Dest) {
         }
     }
 
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+    Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 5.dp) {
         Column {
             if (Media.pending > 0) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (recording) {
@@ -299,7 +298,7 @@ private fun Composer(target: Dest) {
                     }
                 }
             } else {
-                Row(Modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.Bottom) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 5.dp), verticalAlignment = Alignment.Bottom) {
                     Box {
                         IconButton({ attach = true }) {
                             Icon(FeiylIcons.Attach, "Lampiran", tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -315,28 +314,20 @@ private fun Composer(target: Dest) {
                             })
                         }
                     }
-                    Box {
-                        IconButton({ emojiPicker = true }) {
-                            Icon(FeiylIcons.EmojiFace, "Buka emoji", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        DropdownMenu(emojiPicker, { emojiPicker = false }) {
-                            listOf("😀","😃","😄","😁","😆","🥹","😂","🤣","😊","😍","🥰","😘","😎","🤔","😭","😡","👍","👎","👏","🙏","❤️","🔥","🎉","✨","💯","🤝","👀","💀","🌙","☕").chunked(5).forEach { group ->
-                                DropdownMenuItem(
-                                    text = { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        group.forEach { glyph -> EmojiText(glyph, modifier = Modifier.clickable {
-                                            text += glyph
-                                            emojiPicker = false
-                                        }, fontSize = 22.sp) }
-                                    } },
-                                    onClick = { }
-                                )
-                            }
-                        }
+                    IconButton({ emojiPicker = true }) {
+                        Icon(FeiylIcons.EmojiFace, "Buka emoji", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     TextField(
-                        text, { text = it }, Modifier.weight(1f).clip(RoundedCornerShape(24.dp)),
+                        text, { text = it }, Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
                         placeholder = { Text("Pesan") }, maxLines = 4,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            disabledContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent
+                        )
                     )
                     if (text.isBlank()) IconButton({
                         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
@@ -355,6 +346,10 @@ private fun Composer(target: Dest) {
             }
         }
     }
+    if (emojiPicker) EmojiPickerSheet(
+        onDismiss = { emojiPicker = false },
+        onSelect = { glyph -> text += glyph; emojiPicker = false }
+    )
 }
 
 @Composable
