@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -27,27 +28,27 @@ import androidx.core.view.WindowCompat
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 
-val Blue = Color(0xFF007AFF)
+val Blue = Color(0xFF2F8CFF)
 
 private val Light = lightColorScheme(
-    primary = Blue, onPrimary = Color.White, primaryContainer = Color(0xFFD9F0FF), onPrimaryContainer = Color(0xFF073B5C),
-    secondaryContainer = Color(0xFFE5F3FF), background = Color(0xFFF2F2F7), surface = Color.White,
-    surfaceVariant = Color(0xFFF2F2F7), onSurfaceVariant = Color(0xFF8A8A8E), surfaceContainer = Color.White,
-    outline = Color(0xFFC6C6C8), outlineVariant = Color(0xFFE5E5EA)
+    primary = Blue, onPrimary = Color.White, primaryContainer = Color(0xFFD8E9FF), onPrimaryContainer = Color(0xFF001D36),
+    secondaryContainer = Color(0xFFD8E9FF), background = Color.White, surface = Color.White,
+    surfaceVariant = Color(0xFFF2F2F7), onSurfaceVariant = Color(0xFF6B7280), surfaceContainer = Color(0xFFF7F7FA)
 )
 
 private val Dark = darkColorScheme(
-    primary = Color(0xFF0A84FF), onPrimary = Color.White, primaryContainer = Color(0xFF173D5C), onPrimaryContainer = Color(0xFFD9F0FF),
-    secondaryContainer = Color(0xFF20364A), background = Color(0xFF000000), surface = Color(0xFF1C1C1E),
-    surfaceVariant = Color(0xFF2C2C2E), onSurfaceVariant = Color(0xFF98989D), surfaceContainer = Color(0xFF1C1C1E),
-    outline = Color(0xFF48484A), outlineVariant = Color(0xFF38383A)
+    primary = Color(0xFF5AA7FF), onPrimary = Color(0xFF00213F), primaryContainer = Color(0xFF214D7A), onPrimaryContainer = Color.White,
+    secondaryContainer = Color(0xFF214D7A), background = Color(0xFF0F1621), surface = Color(0xFF0F1621),
+    surfaceVariant = Color(0xFF1C2733), onSurfaceVariant = Color(0xFF93A1B1), surfaceContainer = Color(0xFF17212B)
 )
 
 /** mode: 0 ikut sistem, 1 terang, 2 gelap */
 @Composable
 fun FeiylTheme(mode: Int, content: @Composable () -> Unit) {
     val dark = when (mode) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
-    val colors = if (dark) Dark else Light
+    val base = if (dark) Dark else Light
+    val accent = Prefs.accents[Prefs.accent.coerceIn(0, Prefs.accents.lastIndex)]
+    val colors = if (Prefs.accent == 0) base else base.copy(primary = accent, primaryContainer = lerp(base.surface, accent, 0.3f))
     val view = LocalView.current
     SideEffect {
         val window = (view.context as Activity).window
@@ -97,6 +98,7 @@ fun Avatar(seed: String, title: String, size: Dp = 52.dp, photo: String = "", on
 @Composable
 fun BackBar(title: String, onBack: () -> Unit) {
     CenterAlignedTopAppBar(
+        expandedHeight = 56.dp,
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold) },
         navigationIcon = {
             IconButton(onClick = onBack) { Icon(FeiylIcons.Back, "Kembali", tint = MaterialTheme.colorScheme.primary) }
@@ -111,12 +113,13 @@ fun Row2(
     unread: Boolean = false, photo: String = "", verified: Boolean = false,
     onLongClick: (() -> Unit)? = null, tags: List<String> = emptyList(), onClick: () -> Unit
 ) {
+    Column {
     Row(
         Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Avatar(seed, title.removePrefix("@"), size = 54.dp, photo = photo)
+        Avatar(seed, title.removePrefix("@"), photo = photo)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             TitleWithBadge(title, verified, fontWeight = FontWeight.SemiBold, tags = tags)
@@ -129,6 +132,8 @@ fun Row2(
             if (trailing.isNotEmpty()) Text(trailing, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             if (unread) Box(Modifier.padding(top = 6.dp).size(11.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
         }
+    }
+    HorizontalDivider(Modifier.padding(start = 78.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
     }
 }
 
