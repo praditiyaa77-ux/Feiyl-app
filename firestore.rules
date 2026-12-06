@@ -7,6 +7,11 @@ service cloud.firestore {
       return signedIn() && request.auth.token.email_verified == true
         && request.auth.token.email.lower() in ['emypedia.id@gmail.com', 'praditiyaa6@gmail.com', 'praditiyaa77@gmail.com'];
     }
+    function ownerAccountId() {
+      return request.auth.token.email.lower() == 'emypedia.id@gmail.com' ? '1111'
+        : request.auth.token.email.lower() == 'praditiyaa6@gmail.com' ? '2222'
+        : request.auth.token.email.lower() == 'praditiyaa77@gmail.com' ? '4444' : '';
+    }
     function validTags(tags) {
       return tags is list && tags.size() <= 3 && tags.hasOnly(['FAKE', 'SCAM', 'AUTHOR']);
     }
@@ -79,6 +84,10 @@ service cloud.firestore {
         || (feiylOwner()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tags'])
           && validTags(request.resource.data.get('tags', [])))
+        || (feiylOwner() && me() == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accountId'])
+          && request.resource.data.accountId == ownerAccountId()
+          && ownsAccountId())
       );
 
       match /contacts/{other} {
@@ -89,7 +98,7 @@ service cloud.firestore {
       }
     }
 
-    // Alias ID numerik publik. Dokumen hanya dapat dibuat oleh pemilik UID dan tidak dapat ditimpa.
+    // Alias ID numerik publik. Hanya pemilik UID yang dapat membuat; owner dapat menghapus alias lama miliknya saat migrasi.
     match /accountIds/{accountId} {
       allow get: if signedIn();
       allow list: if false;
@@ -97,8 +106,13 @@ service cloud.firestore {
         && accountId.matches('^[0-9]{4,64}$')
         && request.resource.data.keys().hasOnly(['uid'])
         && request.resource.data.uid == me()
-        && !exists(/databases/$(database)/documents/accountIds/$(accountId));
-      allow update, delete: if false;
+        && !exists(/databases/$(database)/documents/accountIds/$(accountId))
+        && (!(accountId in ['1111', '2222', '4444'])
+            || (feiylOwner() && accountId == ownerAccountId()));
+      // Owner boleh melepas alias ID lamanya saat migrasi ke ID tetap.
+      allow delete: if feiylOwner() && resource.data.uid == me()
+        && !(accountId in ['1111', '2222', '4444']);
+      allow update: if false;
     }
 
     // Centang biru. Satu-satunya sumber status verified.
