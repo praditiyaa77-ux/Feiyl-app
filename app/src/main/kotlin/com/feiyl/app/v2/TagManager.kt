@@ -32,6 +32,36 @@ fun TagBadges(tags: List<String>, modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun TagWarnings(tags: List<String>, modifier: Modifier = Modifier) {
+    val normalized = tags.map { if (it == "SCAME") "SCAM" else it }.distinct()
+    val warnings = normalized.mapNotNull { tag ->
+        when (tag) {
+            "SCAM" -> Triple("Scam warning", "Many users reported this account as a scam or a fake account. Please be careful, especially if it asks you for money.", androidx.compose.ui.graphics.Color(0xFFFF9638))
+            "FAKE" -> Triple("Fake account warning", "Many users report that this account impersonates a famous person or organisation.", androidx.compose.ui.graphics.Color(0xFFE34F5F))
+            "AUTHOR" -> Triple("Author", "This account is recognized as an author or content creator on Feiyl.", androidx.compose.ui.graphics.Color(0xFF369FE0))
+            else -> null
+        }
+    }
+    if (warnings.isNotEmpty()) Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        warnings.forEach { (title, message, color) ->
+            Surface(
+                color = color.copy(alpha = .10f),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(13.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.Top) {
+                    androidx.compose.material3.Icon(FeiylIcons.Warning, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(title, color = color, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                        Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun TagManagerScreen(nav: Nav) {
     val context = LocalContext.current
     var target by remember { mutableStateOf("") }
