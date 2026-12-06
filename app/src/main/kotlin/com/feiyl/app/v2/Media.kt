@@ -254,6 +254,22 @@ object Media {
     private suspend fun uploadBytes(kind: String, mime: String, bytes: ByteArray): String =
         upload(kind, mime, bytes.size.toLong()) { bytes.inputStream() }
 
+    fun sendFile(context: Context, t: Dest, uri: Uri) = job(context) {
+        val app = context.applicationContext
+        var name = "file"
+        var size = -1L
+        app.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
+            if (c.moveToFirst()) {
+                name = c.getString(0) ?: "file"
+                if (!c.isNull(1)) size = c.getLong(1)
+            }
+        }
+        if (size > 25L * 1024 * 1024) throw IOException("File terlalu besar (maks 25 MB)")
+        val file = upload("file", "application/octet-stream", size) { app.contentResolver.openInputStream(uri) }
+        val extra = mapOf<String, Any>("name" to name.take(120), "size" to maxOf(size, 0L))
+        sendOutgoing(app, t, Outgoing("file", name.take(120), file, extra = extra))
+    }
+
     fun sendImage(context: Context, t: Dest, uri: Uri) = job(context) {
         val app = context.applicationContext
         val photo = withContext(Dispatchers.IO) { Images.prepare(app, uri, 1600, false, 82) }
