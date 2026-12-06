@@ -1,5 +1,12 @@
 # Feiyl App Changelog
 
+## v2.7.5
+- Renderer emoji memakai subset Apple Color Emoji TTF lokal untuk teks, nama, bio, status, reaksi, dan panel emoji.
+- Ikon fungsional tetap menggunakan vector/ImageVector; font hanya diterapkan pada glyph emoji.
+- Font di-subset dari seluruh glyph yang tersedia pada file sumber untuk mengurangi ukuran dari sekitar 111 MB menjadi sekitar 41 MB.
+- GitHub Actions mengambil font melalui Git LFS.
+
+
 ## v2.7.4
 - Artikel: tiga tingkat heading, tabel, toggle block, checklist, garis pemisah.
 
@@ -46,7 +53,7 @@
 - ID owner: 1111 (emypedia.id@gmail.com), 2222 (praditiyaa6@gmail.com), 1122 (praditiyaa77@gmail.com).
 - ID pengguna baru 7 digit pada 2026; panjang bertambah satu digit tiap tahun. Peluang ID berpola cantik 3,8%.
 - Alias accountIds untuk pencarian ID numerik; ID yang sudah terbit tidak dapat diubah lewat aplikasi.
-- Emoji picker di kolom chat; artwork lokal beralih ke Fluent Emoji 3D.
+- Emoji picker di kolom chat; renderer emoji menggunakan font lokal (lihat versi 2.7.5).
 - Ikon fungsional tetap vector, bukan emoji Unicode.
 - WAJIB publish firestore.rules terbaru sebelum update APK.
 
