@@ -2,6 +2,7 @@ package com.feiyl.app.v2
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -14,9 +15,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
@@ -28,38 +31,65 @@ private val tabs = listOf("Chats", "Kontak", "Pengaturan", "Profil")
 fun HomeScreen(nav: Nav, me: User, theme: Int, onTheme: (Int) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            CenterAlignedTopAppBar(
-                title = { Text(if (nav.tab == 0) "Feiyl" else tabs[nav.tab], fontWeight = FontWeight.SemiBold) },
-                actions = { IconButton({ nav.go(Screen.Search) }) { Icon(FeiylIcons.Search, "Cari") } },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
-            )
-        },
-        bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
-                Row(Modifier.fillMaxWidth().navigationBarsPadding().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val icons = listOf(FeiylIcons.Chats, FeiylIcons.Contacts, FeiylIcons.Settings, FeiylIcons.Profile)
-                    tabs.forEachIndexed { index, label ->
-                        val selected = nav.tab == index
-                        Column(
-                            Modifier.weight(1f).fillMaxHeight().clickable { nav.tab = index }.padding(top = 7.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Icon(icons[index], label, tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
-                            Text(label, style = MaterialTheme.typography.labelSmall, color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+                Row(
+                    Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        if (nav.tab == 0) "Chats" else tabs[nav.tab],
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    IconButton(onClick = { nav.go(Screen.Search) }) {
+                        Icon(FeiylIcons.Search, "Cari", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(23.dp))
+                    }
+                    if (nav.tab == 0) {
+                        Box {
+                            IconButton(onClick = { menu = true }) {
+                                Icon(FeiylIcons.Compose, "Buat chat", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(23.dp))
+                            }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(text = { Text("Chat baru") }, onClick = { menu = false; nav.go(Screen.Search) })
+                                DropdownMenuItem(text = { Text("Group baru") }, onClick = { menu = false; nav.go(Screen.NewRoom("group")) })
+                                DropdownMenuItem(text = { Text("Channel baru") }, onClick = { menu = false; nav.go(Screen.NewRoom("channel")) })
+                            }
                         }
                     }
                 }
             }
         },
-        floatingActionButton = {
-            if (nav.tab == 0) Box {
-                FloatingActionButton({ menu = true }, containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) { Icon(FeiylIcons.Add, "Baru") }
-                DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem({ Text("Chat baru") }, { menu = false; nav.go(Screen.Search) })
-                    DropdownMenuItem({ Text("Group baru") }, { menu = false; nav.go(Screen.NewRoom("group")) })
-                    DropdownMenuItem({ Text("Channel baru") }, { menu = false; nav.go(Screen.NewRoom("channel")) })
+        bottomBar = {
+            Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp) {
+                Row(
+                    Modifier.fillMaxWidth().navigationBarsPadding().height(58.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val icons = listOf(FeiylIcons.Chats, FeiylIcons.Contacts, FeiylIcons.Settings, FeiylIcons.Profile)
+                    tabs.forEachIndexed { index, label ->
+                        val selected = nav.tab == index
+                        Column(
+                            Modifier.weight(1f).fillMaxHeight().clickable { nav.tab = index },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                icons[index], label,
+                                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                label, style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -140,10 +170,24 @@ private fun ChatList(nav: Nav, me: User) {
     val shown = entries.filter { (it.chat in archived) == showArchive && (filter == 0 || it.kind == filter) }
         .sortedByDescending { it.time }
 
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                .clip(RoundedCornerShape(11.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
             listOf("Semua", "Pribadi", "Group", "Channel").forEachIndexed { index, label ->
-                FilterChip(filter == index, { filter = index }, { Text(label) }, Modifier.padding(end = 8.dp))
+                val selected = filter == index
+                Box(
+                    Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
+                        .background(if (selected) MaterialTheme.colorScheme.surface else Color.Transparent)
+                        .clickable { filter = index }.padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(label, fontSize = 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
         if (error.isNotEmpty()) Hint(error)
@@ -170,6 +214,7 @@ private fun ChatList(nav: Nav, me: User) {
                         })
                     }
                 }
+                HorizontalDivider(Modifier.padding(start = 82.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .7f), thickness = .6.dp)
             }
         }
     }
@@ -190,7 +235,7 @@ private fun Contacts(nav: Nav, me: User) {
         else if (ids.isEmpty()) item { Hint("Belum ada kontak. Cari username teman, lalu tekan Simpan kontak.") }
         items(ids, key = { it }) { id ->
             val user = userOf(id)
-            Row2(id, user?.title ?: "...", if (user == null) "" else "@" + user.username, photo = user?.photo ?: "", verified = verifiedOf(id)) {
+            Row2(id, user?.title ?: "...", if (user == null) "" else "@" + user.username, photo = user?.photo ?: "", verified = verifiedOf(id), tags = user?.tags ?: emptyList()) {
                 nav.go(Screen.Profile(id))
             }
         }
@@ -254,9 +299,8 @@ private fun MyProfile(nav: Nav, me: User) {
             Avatar(me.id, me.title, 104.dp, me.photo, onClick = if (me.photo.isNotEmpty()) ({ viewPhoto = true }) else null)
             Spacer(Modifier.height(12.dp))
             val verified = verifiedOf(me.id)
-            TitleWithBadge(me.title, verified, style = MaterialTheme.typography.headlineSmall, badge = 22.dp)
+            TitleWithBadge(me.title, verified, style = MaterialTheme.typography.headlineSmall, badge = 22.dp, tags = me.tags)
             Text(if (me.online) "online" else "Tele Apps", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TagBadges(me.tags, Modifier.padding(top = 10.dp))
             TagWarnings(me.tags, Modifier.fillMaxWidth().padding(top = 10.dp))
             if (!verified && Verified.isOwnerAccount()) {
                 Text(Verified.status.ifEmpty { "Centang biru owner belum aktif." },
