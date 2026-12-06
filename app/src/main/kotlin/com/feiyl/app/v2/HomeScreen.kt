@@ -7,9 +7,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.*
@@ -29,25 +29,33 @@ fun HomeScreen(nav: Nav, me: User, theme: Int, onTheme: (Int) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(if (nav.tab == 0) "Feiyl" else tabs[nav.tab]) },
-                actions = { IconButton({ nav.go(Screen.Search) }) { Icon(Icons.Filled.Search, "Cari") } }
+            CenterAlignedTopAppBar(
+                title = { Text(if (nav.tab == 0) "Feiyl" else tabs[nav.tab], fontWeight = FontWeight.SemiBold) },
+                actions = { IconButton({ nav.go(Screen.Search) }) { Icon(FeiylIcons.Search, "Cari") } },
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
             )
         },
         bottomBar = {
-            NavigationBar {
-                val icons = listOf(Icons.Filled.Email, Icons.Filled.Person, Icons.Filled.Settings, Icons.Filled.AccountCircle)
-                tabs.forEachIndexed { index, label ->
-                    NavigationBarItem(
-                        selected = nav.tab == index, onClick = { nav.tab = index },
-                        icon = { Icon(icons[index], label) }, label = { Text(label) }
-                    )
+            Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
+                Row(Modifier.fillMaxWidth().navigationBarsPadding().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val icons = listOf(FeiylIcons.Chats, FeiylIcons.Contacts, FeiylIcons.Settings, FeiylIcons.Profile)
+                    tabs.forEachIndexed { index, label ->
+                        val selected = nav.tab == index
+                        Column(
+                            Modifier.weight(1f).fillMaxHeight().clickable { nav.tab = index }.padding(top = 7.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(icons[index], label, tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+                            Text(label, style = MaterialTheme.typography.labelSmall, color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
             }
         },
         floatingActionButton = {
             if (nav.tab == 0) Box {
-                FloatingActionButton({ menu = true }) { Icon(Icons.Filled.Add, "Baru") }
+                FloatingActionButton({ menu = true }, containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) { Icon(FeiylIcons.Add, "Baru") }
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem({ Text("Chat baru") }, { menu = false; nav.go(Screen.Search) })
                     DropdownMenuItem({ Text("Group baru") }, { menu = false; nav.go(Screen.NewRoom("group")) })
@@ -249,6 +257,7 @@ private fun MyProfile(nav: Nav, me: User) {
             TitleWithBadge(me.title, verified, style = MaterialTheme.typography.headlineSmall, badge = 22.dp)
             Text(if (me.online) "online" else "Tele Apps", color = MaterialTheme.colorScheme.onSurfaceVariant)
             TagBadges(me.tags, Modifier.padding(top = 10.dp))
+            TagWarnings(me.tags, Modifier.fillMaxWidth().padding(top = 10.dp))
             if (!verified && Verified.isOwnerAccount()) {
                 Text(Verified.status.ifEmpty { "Centang biru owner belum aktif." },
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
