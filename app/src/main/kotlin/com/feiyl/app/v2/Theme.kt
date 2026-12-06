@@ -7,8 +7,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -34,7 +32,7 @@ val Blue = Color(0xFF2F8CFF)
 private val Light = lightColorScheme(
     primary = Blue, onPrimary = Color.White, primaryContainer = Color(0xFFD8E9FF), onPrimaryContainer = Color(0xFF001D36),
     secondaryContainer = Color(0xFFD8E9FF), background = Color.White, surface = Color.White,
-    surfaceVariant = Color(0xFFF0F2F5), onSurfaceVariant = Color(0xFF6B7280), surfaceContainer = Color(0xFFF7F8FA)
+    surfaceVariant = Color(0xFFF2F2F7), onSurfaceVariant = Color(0xFF6B7280), surfaceContainer = Color(0xFFF7F7FA)
 )
 
 private val Dark = darkColorScheme(
@@ -60,11 +58,11 @@ fun FeiylTheme(mode: Int, content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = colors,
         shapes = Shapes(
-            extraSmall = RoundedCornerShape(9.dp),
-            small = RoundedCornerShape(13.dp),
-            medium = RoundedCornerShape(18.dp),
-            large = RoundedCornerShape(24.dp),
-            extraLarge = RoundedCornerShape(30.dp)
+            extraSmall = RoundedCornerShape(8.dp),
+            small = RoundedCornerShape(12.dp),
+            medium = RoundedCornerShape(16.dp),
+            large = RoundedCornerShape(20.dp),
+            extraLarge = RoundedCornerShape(26.dp)
         )
     ) { Surface(Modifier.fillMaxSize(), content = content) }
 }
@@ -96,11 +94,12 @@ fun Avatar(seed: String, title: String, size: Dp = 52.dp, photo: String = "", on
 
 @Composable
 fun BackBar(title: String, onBack: () -> Unit) {
-    TopAppBar(
-        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+    CenterAlignedTopAppBar(
+        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold) },
         navigationIcon = {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali") }
-        }
+            IconButton(onClick = onBack) { Icon(FeiylIcons.Back, "Kembali", tint = MaterialTheme.colorScheme.primary) }
+        },
+        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
     )
 }
 
