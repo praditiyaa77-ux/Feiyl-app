@@ -131,18 +131,6 @@ object FeiylIcons {
     val Warning: ImageVector by lazy { build("warning") { path(fill = null, stroke = ink, strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) { moveTo(10.27f, 3.9f); curveTo(11.04f, 2.57f, 12.96f, 2.57f, 13.73f, 3.9f); lineTo(21f, 16.5f); curveTo(21.77f, 17.83f, 20.81f, 19.5f, 19.27f, 19.5f); lineTo(4.73f, 19.5f); curveTo(3.19f, 19.5f, 2.23f, 17.83f, 3f, 16.5f); close(); moveTo(12f, 8f); lineTo(12f, 13f); moveTo(12f, 16.5f); lineTo(12f, 16.6f) } } }
     val Author: ImageVector by lazy { build("author") { path(fill = null, stroke = ink, strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) { moveTo(12f, 20f); lineTo(20f, 12f); curveTo(21.1f, 10.9f, 21.1f, 9.1f, 20f, 8f); lineTo(16f, 4f); curveTo(14.9f, 2.9f, 13.1f, 2.9f, 12f, 4f); lineTo(4f, 12f); lineTo(3f, 21f); close(); moveTo(10f, 6f); lineTo(18f, 14f); moveTo(3.5f, 17.5f); lineTo(6.5f, 20.5f) } } }
 
-
-    val Compose: ImageVector by lazy {
-        build("compose") {
-            path(fill = null, stroke = ink, strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
-                moveTo(12f, 20f); lineTo(20f, 20f)
-                moveTo(16.5f, 3.5f); curveTo(17.33f, 2.67f, 18.67f, 2.67f, 19.5f, 3.5f)
-                curveTo(20.33f, 4.33f, 20.33f, 5.67f, 19.5f, 6.5f)
-                lineTo(8f, 18f); lineTo(4f, 19f); lineTo(5f, 15f); close()
-            }
-        }
-    }
-
     val Mic: ImageVector by lazy {
         build("mic") {
             fillPath(
