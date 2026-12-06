@@ -92,34 +92,53 @@ fun UsernameScreen(uid: String) {
 }
 
 
-/** Backfill ID numerik untuk akun yang dibuat sebelum sistem ID cantik tersedia. */
+/** Menjaga ID numerik akun lama, sekaligus memigrasikan akun owner ke ID tetap. */
 private val assigningAccountIds = mutableSetOf<String>()
 
 fun assignAccountIdIfMissing(uid: String, email: String?) {
+    val normalizedEmail = email?.trim()?.lowercase().orEmpty()
+    val fixedOwnerId = if (auth.currentUser?.isEmailVerified == true) OWNER_ACCOUNT_IDS[normalizedEmail] else null
+    if (fixedOwnerId == null && assigningAccountIds.contains(uid)) return
     if (!assigningAccountIds.add(uid)) return
+
     db.collection("users").document(uid).get().addOnCompleteListener { read ->
-        if (!read.isSuccessful || read.result == null || !read.result.exists()
-            || !read.result.getString("accountId").isNullOrBlank()) {
+        if (!read.isSuccessful || read.result == null || !read.result.exists()) {
             assigningAccountIds.remove(uid)
             return@addOnCompleteListener
         }
-        val fixed = OWNER_ACCOUNT_IDS[email?.lowercase().orEmpty()]
-        fun attempt(left: Int) {
-            if (left <= 0) {
-                assigningAccountIds.remove(uid)
-                return
-            }
-            val id = fixed ?: newAccountId(email)
-            val batch = db.batch()
-            batch.set(db.collection("accountIds").document(id), mapOf("uid" to uid))
-            batch.update(db.collection("users").document(uid), "accountId", id)
-            batch.commit()
-                .addOnSuccessListener { assigningAccountIds.remove(uid) }
-                .addOnFailureListener {
-                    if (fixed == null) attempt(left - 1)
-                    else assigningAccountIds.remove(uid)
-                }
+        val userRef = db.collection("users").document(uid)
+        val currentId = read.result.getString("accountId").orEmpty()
+        val targetId = fixedOwnerId ?: currentId.ifBlank { newAccountId(email) }
+
+        if (targetId == currentId) {
+            assigningAccountIds.remove(uid)
+            return@addOnCompleteListener
         }
-        attempt(5)
+
+        val targetRef = db.collection("accountIds").document(targetId)
+        targetRef.get().addOnSuccessListener { targetDoc ->
+            if (targetDoc.exists() && targetDoc.getString("uid") != uid) {
+                assigningAccountIds.remove(uid)
+                return@addOnSuccessListener
+            }
+            val batch = db.batch()
+            if (!targetDoc.exists()) batch.set(targetRef, mapOf("uid" to uid))
+
+            if (currentId.isNotBlank() && currentId != targetId) {
+                val oldRef = db.collection("accountIds").document(currentId)
+                oldRef.get().addOnSuccessListener { oldDoc ->
+                    if (oldDoc.exists() && oldDoc.getString("uid") == uid) batch.delete(oldRef)
+                    batch.update(userRef, "accountId", targetId)
+                    batch.commit()
+                        .addOnFailureListener { assigningAccountIds.remove(uid) }
+                        .addOnSuccessListener { assigningAccountIds.remove(uid); Users.load(uid) }
+                }.addOnFailureListener { assigningAccountIds.remove(uid) }
+            } else {
+                batch.update(userRef, "accountId", targetId)
+                batch.commit()
+                    .addOnFailureListener { assigningAccountIds.remove(uid) }
+                    .addOnSuccessListener { assigningAccountIds.remove(uid); Users.load(uid) }
+            }
+        }.addOnFailureListener { assigningAccountIds.remove(uid) }
     }
 }
