@@ -117,8 +117,9 @@ fun userOf(uid: String): User? {
 }
 
 fun heartbeat(uid: String) {
+    val seen: Any = if (Prefs.hideSeen) FieldValue.delete() else FieldValue.serverTimestamp()
     db.collection("users").document(uid)
-        .set(mapOf("lastSeen" to FieldValue.serverTimestamp()), SetOptions.merge())
+        .set(mapOf("lastSeen" to seen), SetOptions.merge())
 }
 
 fun privateChatId(a: String, b: String) = if (a < b) "${a}_$b" else "${b}_$a"
@@ -140,12 +141,16 @@ class Dest(val collection: String, val id: String, val uid: String)
 /** Isi pesan. type: text | image | video | voice. File media disimpan sebagai nama file di server media. */
 class Outgoing(
     val type: String, val text: String = "", val media: String = "", val thumb: String = "",
-    val dur: Int = 0, val w: Int = 0, val h: Int = 0
+    val dur: Int = 0, val w: Int = 0, val h: Int = 0,
+    val extra: Map<String, Any> = emptyMap()
 ) {
     val preview: String get() = when (type) {
         "image" -> "Foto"
         "video" -> "Video"
         "voice" -> "Pesan suara"
+        "file" -> "File"
+        "poll" -> "Polling: " + text.take(70)
+        "article" -> "Artikel: " + text.take(70)
         else -> text.take(80)
     }
 }
@@ -154,9 +159,10 @@ class Outgoing(
 fun sendOutgoing(context: Context, t: Dest, m: Outgoing) {
     val parent = db.collection(t.collection).document(t.id)
     val data = mutableMapOf<String, Any>("from" to t.uid, "text" to m.text, "at" to FieldValue.serverTimestamp())
+    data.putAll(m.extra)
     if (m.type != "text") {
         data["type"] = m.type
-        data["media"] = m.media
+        if (m.media.isNotEmpty()) data["media"] = m.media
         if (m.thumb.isNotEmpty()) data["thumb"] = m.thumb
         if (m.dur > 0) data["dur"] = m.dur
         if (m.w > 0 && m.h > 0) {
