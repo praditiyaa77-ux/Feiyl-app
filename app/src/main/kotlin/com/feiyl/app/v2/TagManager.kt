@@ -1,6 +1,8 @@
 package com.feiyl.app.v2
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -8,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.google.firebase.firestore.FieldValue
 
 private val FEIYL_TAGS = listOf("FAKE", "SCAM", "AUTHOR")
@@ -15,19 +18,38 @@ private val FEIYL_TAGS = listOf("FAKE", "SCAM", "AUTHOR")
 fun isTagOwner(): Boolean = auth.currentUser?.let { user -> user.email?.lowercase()?.let { it in OWNER_EMAILS } == true && user.isEmailVerified } == true
 
 @Composable
+fun TagLabel(tag: String, compact: Boolean = false) {
+    val normalized = if (tag == "SCAME") "SCAM" else tag
+    if (normalized !in FEIYL_TAGS) return
+    val color = when (normalized) {
+        "FAKE", "SCAM" -> androidx.compose.ui.graphics.Color(0xFFD94B4B)
+        else -> androidx.compose.ui.graphics.Color(0xFF369FE0)
+    }
+    // Telegram-style status stamp: thin outline, uppercase text, no emoji glyph.
+    Surface(
+        color = androidx.compose.ui.graphics.Color.Transparent,
+        shape = RoundedCornerShape(2.dp),
+        modifier = Modifier.border(1.dp, color, RoundedCornerShape(2.dp))
+    ) {
+        Text(
+            normalized,
+            Modifier.padding(horizontal = if (compact) 3.dp else 4.dp, vertical = 1.dp),
+            color = color,
+            style = MaterialTheme.typography.labelSmall,
+            fontSize = if (compact) 8.sp else 9.sp,
+            lineHeight = if (compact) 9.sp else 10.sp,
+            letterSpacing = 0.35.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
 fun TagBadges(tags: List<String>, modifier: Modifier = Modifier) {
     val valid = tags.map { if (it == "SCAME") "SCAM" else it }.filter { it in FEIYL_TAGS }.distinct()
-    if (valid.isNotEmpty()) Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        valid.forEach { tag ->
-            val color = when (tag) {
-                "FAKE" -> androidx.compose.ui.graphics.Color(0xFFE34F5F)
-                "SCAM" -> androidx.compose.ui.graphics.Color(0xFFFF9638)
-                else -> androidx.compose.ui.graphics.Color(0xFF369FE0)
-            }
-            Surface(color = color.copy(alpha = .14f), contentColor = color, shape = androidx.compose.foundation.shape.RoundedCornerShape(50)) {
-                Text(tag, Modifier.padding(horizontal = 9.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-            }
-        }
+    if (valid.isNotEmpty()) Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        valid.forEach { TagLabel(it) }
     }
 }
 
@@ -36,9 +58,9 @@ fun TagWarnings(tags: List<String>, modifier: Modifier = Modifier) {
     val normalized = tags.map { if (it == "SCAME") "SCAM" else it }.distinct()
     val warnings = normalized.mapNotNull { tag ->
         when (tag) {
-            "SCAM" -> Triple("Scam warning", "Many users reported this account as a scam or a fake account. Please be careful, especially if it asks you for money.", androidx.compose.ui.graphics.Color(0xFFFF9638))
-            "FAKE" -> Triple("Fake account warning", "Many users report that this account impersonates a famous person or organisation.", androidx.compose.ui.graphics.Color(0xFFE34F5F))
-            "AUTHOR" -> Triple("Author", "This account is recognized as an author or content creator on Feiyl.", androidx.compose.ui.graphics.Color(0xFF369FE0))
+            "SCAM" -> Triple("Scam warning", "Warning: Many users reported this account as a scam or a fake account. Please be careful, especially if it asks you for money.", androidx.compose.ui.graphics.Color(0xFFFF9638))
+            "FAKE" -> Triple("Fake account warning", "Warning: Many users report that this account impersonates a famous person or organisation.", androidx.compose.ui.graphics.Color(0xFFE34F5F))
+            "AUTHOR" -> Triple("Author", "Author: This account is recognized as an author or content creator on Feiyl.", androidx.compose.ui.graphics.Color(0xFF369FE0))
             else -> null
         }
     }
@@ -50,7 +72,10 @@ fun TagWarnings(tags: List<String>, modifier: Modifier = Modifier) {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.Top) {
-                    androidx.compose.material3.Icon(FeiylIcons.Warning, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+                    androidx.compose.material3.Icon(
+                        if (title == "Author") FeiylIcons.Author else FeiylIcons.Warning,
+                        contentDescription = null, tint = color, modifier = Modifier.size(20.dp)
+                    )
                     Column(Modifier.weight(1f)) {
                         Text(title, color = color, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                         Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
