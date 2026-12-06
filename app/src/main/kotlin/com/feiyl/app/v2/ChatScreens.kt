@@ -65,19 +65,20 @@ private fun ChatHeader(
     seed: String, title: String, subtitle: String, photo: String, verified: Boolean,
     onBack: () -> Unit, onClick: () -> Unit, tags: List<String> = emptyList()
 ) {
-    TopAppBar(
-        navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali") } },
+    CenterAlignedTopAppBar(
+        navigationIcon = { IconButton(onBack) { Icon(FeiylIcons.Back, "Kembali", tint = MaterialTheme.colorScheme.primary) } },
         title = {
-            Row(Modifier.fillMaxWidth().clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
-                Avatar(seed, title, 40.dp, photo)
-                Spacer(Modifier.width(10.dp))
-                Column {
-                    TitleWithBadge(title, verified, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, badge = 17.dp)
+            Row(Modifier.clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
+                Avatar(seed, title, 36.dp, photo)
+                Spacer(Modifier.width(9.dp))
+                Column(horizontalAlignment = Alignment.Start) {
+                    TitleWithBadge(title, verified, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, badge = 16.dp)
                     TagBadges(tags)
-                    Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
             }
-        }
+        },
+        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
     )
 }
 
