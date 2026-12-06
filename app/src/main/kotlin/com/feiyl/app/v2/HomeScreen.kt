@@ -244,11 +244,11 @@ private fun SettingsTab(nav: Nav, theme: Int, onTheme: (Int) -> Unit) {
             title = { Text("Lisensi dan atribusi") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text("Emoji: Fluent Emoji dari Microsoft, koleksi emoji open-source.")
+                    Text("Emoji menggunakan font Apple Color Emoji dari file TTF yang disertakan di aplikasi.")
                     Spacer(Modifier.height(8.dp))
-                    Text("Artwork Fluent Emoji berlisensi MIT: https://opensource.org/license/mit")
+                    Text("Hak cipta dan ketentuan penggunaan font tetap mengikuti pemiliknya, Apple. Lisensi kode proyek sumber tidak otomatis memberi lisensi atas artwork/font Apple.")
                     Spacer(Modifier.height(8.dp))
-                    Text("Artwork Fluent Emoji 3D dipakai apa adanya.")
+                    Text("Ikon navigasi dan aksi aplikasi tetap berupa vector, bukan emoji.")
                 }
             },
             confirmButton = { TextButton({ licenses = false }) { Text("Tutup") } }
