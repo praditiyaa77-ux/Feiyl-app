@@ -2,7 +2,6 @@ package com.feiyl.app.v2
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -11,85 +10,63 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 
-private val tabs = listOf("Chats", "Kontak", "Pengaturan", "Profil")
+private val tabs = listOf("Chats", "Kontak", "Berita", "Pengaturan", "Profil")
 
 @Composable
 fun HomeScreen(nav: Nav, me: User, theme: Int, onTheme: (Int) -> Unit) {
     var menu by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
-                Row(
-                    Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        if (nav.tab == 0) "Chats" else tabs[nav.tab],
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    IconButton(onClick = { nav.go(Screen.Search) }) {
-                        Icon(FeiylIcons.Search, "Cari", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(23.dp))
-                    }
-                    if (nav.tab == 0) {
-                        Box {
-                            IconButton(onClick = { menu = true }) {
-                                Icon(FeiylIcons.Compose, "Buat chat", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(23.dp))
-                            }
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(text = { Text("Chat baru") }, onClick = { menu = false; nav.go(Screen.Search) })
-                                DropdownMenuItem(text = { Text("Group baru") }, onClick = { menu = false; nav.go(Screen.NewRoom("group")) })
-                                DropdownMenuItem(text = { Text("Channel baru") }, onClick = { menu = false; nav.go(Screen.NewRoom("channel")) })
-                            }
+            CenterAlignedTopAppBar(
+                expandedHeight = 56.dp,
+                title = { Text(if (nav.tab == 0) "Feiyl" else tabs[nav.tab], fontWeight = FontWeight.SemiBold) },
+                actions = { IconButton({ nav.go(Screen.Search) }) { Icon(FeiylIcons.Search, "Cari") } },
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
+            )
+        },
+        bottomBar = {
+            Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
+                Row(Modifier.fillMaxWidth().navigationBarsPadding().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val icons = listOf(FeiylIcons.Chats, FeiylIcons.Contacts, Icons.Filled.DateRange, FeiylIcons.Settings, FeiylIcons.Profile)
+                    tabs.forEachIndexed { index, label ->
+                        val selected = nav.tab == index
+                        Column(
+                            Modifier.weight(1f).fillMaxHeight().clickable { nav.tab = index }.padding(top = 7.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(icons[index], label, tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+                            Text(label, style = MaterialTheme.typography.labelSmall, color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             }
         },
-        bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp) {
-                Row(
-                    Modifier.fillMaxWidth().navigationBarsPadding().height(58.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val icons = listOf(FeiylIcons.Chats, FeiylIcons.Contacts, FeiylIcons.Settings, FeiylIcons.Profile)
-                    tabs.forEachIndexed { index, label ->
-                        val selected = nav.tab == index
-                        Column(
-                            Modifier.weight(1f).fillMaxHeight().clickable { nav.tab = index },
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                icons[index], label,
-                                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                label, style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+        floatingActionButton = {
+            if (nav.tab == 0) Box {
+                FloatingActionButton({ menu = true }, containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) { Icon(FeiylIcons.Add, "Baru") }
+                DropdownMenu(menu, { menu = false }) {
+                    DropdownMenuItem({ Text("Chat baru") }, { menu = false; nav.go(Screen.Search) })
+                    DropdownMenuItem({ Text("Group baru") }, { menu = false; nav.go(Screen.NewRoom("group")) })
+                    DropdownMenuItem({ Text("Channel baru") }, { menu = false; nav.go(Screen.NewRoom("channel")) })
+                    DropdownMenuItem({ Text("Pesan Tersimpan") }, {
+                        menu = false
+                        openSaved(context, me) { nav.go(Screen.Chat(it, me.id)) }
+                    })
                 }
             }
         }
@@ -98,7 +75,8 @@ fun HomeScreen(nav: Nav, me: User, theme: Int, onTheme: (Int) -> Unit) {
             when (nav.tab) {
                 0 -> ChatList(nav, me)
                 1 -> Contacts(nav, me)
-                2 -> SettingsTab(nav, theme, onTheme)
+                2 -> NewsFeed(nav, me)
+                3 -> SettingsTab(nav, theme, onTheme)
                 else -> MyProfile(nav, me)
             }
         }
@@ -142,7 +120,8 @@ private fun ChatList(nav: Nav, me: User) {
 
     val entries = mutableListOf<Entry>()
     for (doc in chats) {
-        val other = doc.stringList("members").firstOrNull { it != me.id } ?: continue
+        val members = doc.stringList("members")
+        val other = members.firstOrNull { it != me.id } ?: members.firstOrNull() ?: continue
         val user = userOf(other)
         val oldName = (doc.get("names") as? Map<*, *>)?.get(other) as? String
         val updated = doc.time("updatedAt")?.time ?: 0L
@@ -150,7 +129,7 @@ private fun ChatList(nav: Nav, me: User) {
         val lastFrom = doc.getString("lastFrom")
         entries.add(
             Entry(
-                Screen.Chat(doc.id, other), 1, other, user?.title ?: oldName ?: "...",
+                Screen.Chat(doc.id, other), 1, other, if (other == me.id) SAVED_TITLE else user?.title ?: oldName ?: "...",
                 doc.getString("last") ?: "Belum ada pesan", updated,
                 lastFrom != null && lastFrom != me.id && updated > read, user?.photo ?: "", doc.id, user?.tags ?: emptyList()
             )
@@ -167,27 +146,13 @@ private fun ChatList(nav: Nav, me: User) {
         )
     }
     val hidden = entries.count { it.chat in archived }
-    val shown = entries.filter { (it.chat in archived) == showArchive && (filter == 0 || it.kind == filter) }
-        .sortedByDescending { it.time }
+    val shown = entries.filter { (it.chat in archived) == showArchive && (filter == 0 || (filter == 4 && it.unread) || it.kind == filter) }
+        .sortedWith(compareByDescending<Entry> { it.chat in Prefs.pinnedChats }.thenByDescending { it.time })
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                .clip(RoundedCornerShape(11.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
-                .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            listOf("Semua", "Pribadi", "Group", "Channel").forEachIndexed { index, label ->
-                val selected = filter == index
-                Box(
-                    Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
-                        .background(if (selected) MaterialTheme.colorScheme.surface else Color.Transparent)
-                        .clickable { filter = index }.padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(label, fontSize = 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
+            listOf("Semua", "Pribadi", "Group", "Channel", "Belum dibaca").forEachIndexed { index, label ->
+                FilterChip(filter == index, { filter = index }, { Text(label) }, Modifier.padding(end = 8.dp))
             }
         }
         if (error.isNotEmpty()) Hint(error)
@@ -199,13 +164,17 @@ private fun ChatList(nav: Nav, me: User) {
                 val mark = when (e.kind) { 2 -> "Group · "; 3 -> "Channel · "; else -> "" }
                 Box {
                     Row2(
-                        e.seed, e.title, mark + e.last, listTime(if (e.time == 0L) null else java.util.Date(e.time)), e.unread, e.photo,
+                        e.seed, e.title, mark + e.last, (if (e.chat in Prefs.pinnedChats) "Dipin  " else "") + listTime(if (e.time == 0L) null else java.util.Date(e.time)), e.unread, e.photo,
                         verifiedOf(if (e.kind == 1) e.seed else ""), onLongClick = { menuFor = e.chat }, tags = e.tags
                     ) {
                         nav.go(e.screen)
                     }
                     DropdownMenu(menuFor == e.chat, { menuFor = null }) {
                         val isArchived = e.chat in archived
+                        DropdownMenuItem({ Text(if (e.chat in Prefs.pinnedChats) "Lepas pin chat" else "Pin chat") }, {
+                            menuFor = null
+                            Prefs.togglePinned(context, e.chat)
+                        })
                         DropdownMenuItem({ Text(if (isArchived) "Keluarkan dari arsip" else "Arsipkan") }, {
                             menuFor = null
                             val item = archive.document(e.chat)
@@ -214,7 +183,6 @@ private fun ChatList(nav: Nav, me: User) {
                         })
                     }
                 }
-                HorizontalDivider(Modifier.padding(start = 82.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .7f), thickness = .6.dp)
             }
         }
     }
@@ -245,10 +213,14 @@ private fun Contacts(nav: Nav, me: User) {
 @Composable
 private fun SettingsTab(nav: Nav, theme: Int, onTheme: (Int) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Text("Tema", color = MaterialTheme.colorScheme.primary)
+        Card(Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+            Column(Modifier.padding(16.dp)) { ChatSettings() }
+        }
         if (isTagOwner()) {
             OutlinedButton(onClick = { nav.go(Screen.TagManager) }, modifier = Modifier.fillMaxWidth()) { Text("Tag Manager") }
         }
+        Text("Tema", color = MaterialTheme.colorScheme.primary)
         listOf("Ikut sistem", "Terang", "Gelap").forEachIndexed { index, label ->
             Row(
                 Modifier.fillMaxWidth().clickable { onTheme(index) }.padding(vertical = 4.dp),
@@ -258,7 +230,7 @@ private fun SettingsTab(nav: Nav, theme: Int, onTheme: (Int) -> Unit) {
                 Text(label)
             }
         }
-        HorizontalDivider(Modifier.padding(vertical = 16.dp))
+        HorizontalDivider(Modifier.padding(vertical = 10.dp))
         val context = LocalContext.current
         var licenses by remember { mutableStateOf(false) }
         // versi dibaca dari build.gradle supaya selalu sinkron
@@ -311,7 +283,7 @@ private fun MyProfile(nav: Nav, me: User) {
                     TextButton({ Verified.resendMail(context) }) { Text("Kirim ulang email") }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(top = 22.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 OutlinedButton(onClick = { nav.go(Screen.EditProfile) }, modifier = Modifier.weight(1f)) {
                     Icon(FeiylIcons.Attach, null); Spacer(Modifier.width(6.dp)); Text("Foto / info")
                 }
@@ -320,7 +292,7 @@ private fun MyProfile(nav: Nav, me: User) {
                 }
             }
         }
-        Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp),
+        Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
             shape = RoundedCornerShape(22.dp)) {
             Column(Modifier.padding(horizontal = 18.dp, vertical = 8.dp)) {
