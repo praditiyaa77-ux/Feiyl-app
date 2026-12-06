@@ -32,6 +32,9 @@ private fun previewOf(doc: DocumentSnapshot): String = when (doc.getString("type
     "image" -> "Foto"
     "video" -> "Video"
     "voice" -> "Pesan suara"
+    "file" -> "File: " + (doc.getString("name") ?: "")
+    "poll" -> "Polling: " + (doc.getString("text") ?: "")
+    "article" -> "Artikel: " + (doc.getString("text") ?: "")
     else -> (doc.getString("text") ?: "").replace('\n', ' ').take(100)
 }
 
