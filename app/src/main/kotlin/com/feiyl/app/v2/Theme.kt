@@ -27,18 +27,20 @@ import androidx.core.view.WindowCompat
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 
-val Blue = Color(0xFF2F8CFF)
+val Blue = Color(0xFF007AFF)
 
 private val Light = lightColorScheme(
-    primary = Blue, onPrimary = Color.White, primaryContainer = Color(0xFFD8E9FF), onPrimaryContainer = Color(0xFF001D36),
-    secondaryContainer = Color(0xFFD8E9FF), background = Color.White, surface = Color.White,
-    surfaceVariant = Color(0xFFF2F2F7), onSurfaceVariant = Color(0xFF6B7280), surfaceContainer = Color(0xFFF7F7FA)
+    primary = Blue, onPrimary = Color.White, primaryContainer = Color(0xFFD9F0FF), onPrimaryContainer = Color(0xFF073B5C),
+    secondaryContainer = Color(0xFFE5F3FF), background = Color(0xFFF2F2F7), surface = Color.White,
+    surfaceVariant = Color(0xFFF2F2F7), onSurfaceVariant = Color(0xFF8A8A8E), surfaceContainer = Color.White,
+    outline = Color(0xFFC6C6C8), outlineVariant = Color(0xFFE5E5EA)
 )
 
 private val Dark = darkColorScheme(
-    primary = Color(0xFF5AA7FF), onPrimary = Color(0xFF00213F), primaryContainer = Color(0xFF214D7A), onPrimaryContainer = Color.White,
-    secondaryContainer = Color(0xFF214D7A), background = Color(0xFF0F1621), surface = Color(0xFF0F1621),
-    surfaceVariant = Color(0xFF1C2733), onSurfaceVariant = Color(0xFF93A1B1), surfaceContainer = Color(0xFF17212B)
+    primary = Color(0xFF0A84FF), onPrimary = Color.White, primaryContainer = Color(0xFF173D5C), onPrimaryContainer = Color(0xFFD9F0FF),
+    secondaryContainer = Color(0xFF20364A), background = Color(0xFF000000), surface = Color(0xFF1C1C1E),
+    surfaceVariant = Color(0xFF2C2C2E), onSurfaceVariant = Color(0xFF98989D), surfaceContainer = Color(0xFF1C1C1E),
+    outline = Color(0xFF48484A), outlineVariant = Color(0xFF38383A)
 )
 
 /** mode: 0 ikut sistem, 1 terang, 2 gelap */
@@ -111,14 +113,13 @@ fun Row2(
 ) {
     Row(
         Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 14.dp, vertical = 9.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Avatar(seed, title.removePrefix("@"), photo = photo)
+        Avatar(seed, title.removePrefix("@"), size = 54.dp, photo = photo)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            TitleWithBadge(title, verified, fontWeight = FontWeight.SemiBold)
-            TagBadges(tags)
+            TitleWithBadge(title, verified, fontWeight = FontWeight.SemiBold, tags = tags)
             if (subtitle.isNotEmpty()) EmojiText(
                 subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis
