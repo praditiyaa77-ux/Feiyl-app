@@ -119,6 +119,17 @@ object FeiylIcons {
         }
     }
 
+
+    // Navigasi dan aksi dasar: vector paths (bukan glyph/emoji font).
+    val Back: ImageVector by lazy { build("back") { path(fill = null, stroke = ink, strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) { moveTo(19f, 12f); lineTo(5f, 12f); moveTo(11f, 18f); lineTo(5f, 12f); lineTo(11f, 6f) } } }
+    val Search: ImageVector by lazy { build("search") { path(fill = null, stroke = ink, strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round) { moveTo(10.8f, 3.5f); curveTo(6.77f, 3.5f, 3.5f, 6.77f, 3.5f, 10.8f); curveTo(3.5f, 14.83f, 6.77f, 18.1f, 10.8f, 18.1f); curveTo(14.83f, 18.1f, 18.1f, 14.83f, 18.1f, 10.8f); curveTo(18.1f, 6.77f, 14.83f, 3.5f, 10.8f, 3.5f); moveTo(16.2f, 16.2f); lineTo(21f, 21f) } } }
+    val Chats: ImageVector by lazy { build("chats") { fillPath("M3,4.5C3,3.67 3.67,3 4.5,3h15c.83,0 1.5,.67 1.5,1.5v10c0,.83-.67,1.5-1.5,1.5H9l-5,4v-4.5c-.62-.25-1-.8-1-1.5z") } }
+    val Contacts: ImageVector by lazy { build("contacts") { fillPath("M12,12c2.21,0 4,-1.79 4,-4s-1.79,-4-4,-4-4,1.79-4,4 1.79,4 4,4zM4,20c0-3.31 3.58-5 8-5s8,1.69 8,5v1H4z") } }
+    val Settings: ImageVector by lazy { build("settings") { path(fill = null, stroke = ink, strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) { moveTo(12f, 8f); curveTo(9.79f, 8f, 8f, 9.79f, 8f, 12f); curveTo(8f, 14.21f, 9.79f, 16f, 12f, 16f); curveTo(14.21f, 16f, 16f, 14.21f, 16f, 12f); curveTo(16f, 9.79f, 14.21f, 8f, 12f, 8f); moveTo(12f, 2.5f); lineTo(13.3f, 4.5f); lineTo(15.6f, 5.1f); lineTo(17.6f, 4.1f); lineTo(19.9f, 6.4f); lineTo(18.9f, 8.4f); lineTo(19.5f, 10.7f); lineTo(21.5f, 12f); lineTo(19.5f, 13.3f); lineTo(18.9f, 15.6f); lineTo(19.9f, 17.6f); lineTo(17.6f, 19.9f); lineTo(15.6f, 18.9f); lineTo(13.3f, 19.5f); lineTo(12f, 21.5f); lineTo(10.7f, 19.5f); lineTo(8.4f, 18.9f); lineTo(6.4f, 19.9f); lineTo(4.1f, 17.6f); lineTo(5.1f, 15.6f); lineTo(4.5f, 13.3f); lineTo(2.5f, 12f); lineTo(4.5f, 10.7f); lineTo(5.1f, 8.4f); lineTo(4.1f, 6.4f); lineTo(6.4f, 4.1f); lineTo(8.4f, 5.1f); lineTo(10.7f, 4.5f); close() } } }
+    val Profile: ImageVector by lazy { build("profile") { path(fill = null, stroke = ink, strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round) { moveTo(12f, 12f); curveTo(14.49f, 12f, 16.5f, 9.99f, 16.5f, 7.5f); curveTo(16.5f, 5.01f, 14.49f, 3f, 12f, 3f); curveTo(9.51f, 3f, 7.5f, 5.01f, 7.5f, 7.5f); curveTo(7.5f, 9.99f, 9.51f, 12f, 12f, 12f); moveTo(4f, 21f); curveTo(4f, 16.86f, 7.58f, 14f, 12f, 14f); curveTo(16.42f, 14f, 20f, 16.86f, 20f, 21f) } } }
+    val Add: ImageVector by lazy { build("add") { path(fill = null, stroke = ink, strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round) { moveTo(12f, 5f); lineTo(12f, 19f); moveTo(5f, 12f); lineTo(19f, 12f) } } }
+    val Warning: ImageVector by lazy { build("warning") { path(fill = null, stroke = ink, strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) { moveTo(10.27f, 3.9f); curveTo(11.04f, 2.57f, 12.96f, 2.57f, 13.73f, 3.9f); lineTo(21f, 16.5f); curveTo(21.77f, 17.83f, 20.81f, 19.5f, 19.27f, 19.5f); lineTo(4.73f, 19.5f); curveTo(3.19f, 19.5f, 2.23f, 17.83f, 3f, 16.5f); close(); moveTo(12f, 8f); lineTo(12f, 13f); moveTo(12f, 16.5f); lineTo(12f, 16.6f) } } }
+
     val Mic: ImageVector by lazy {
         build("mic") {
             fillPath(
