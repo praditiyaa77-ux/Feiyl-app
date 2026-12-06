@@ -1,7 +1,6 @@
 package com.feiyl.app.v2
 
 import android.content.Context
-import android.graphics.Typeface as AndroidTypeface
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,8 +22,6 @@ import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
@@ -44,21 +41,6 @@ object Emoji {
     private const val DIR = "openmoji"
     private var index: Map<String, String> = emptyMap()
     private var tried = false
-    private var appleFontTried = false
-    private var appleFontFamily: FontFamily? = null
-
-    /** Font opsional dari pemilik build. Tidak ada font/desain Apple yang dibundel oleh source ini. */
-    fun loadOptionalAppleFont(context: Context): FontFamily? {
-        if (appleFontTried) return appleFontFamily
-        appleFontTried = true
-        appleFontFamily = try {
-            val typeface = AndroidTypeface.createFromAsset(context.applicationContext.assets, "fonts/AppleColorEmoji.ttf")
-            FontFamily(typeface)
-        } catch (_: Exception) {
-            null
-        }
-        return appleFontFamily
-    }
 
     /** true setelah daftar aset Fluent Emoji terbaca dan tidak kosong. */
     var ready by mutableStateOf(false)
@@ -182,20 +164,13 @@ object Emoji {
 }
 
 @Composable
-private fun EmojiGlyph(file: String?, native: String, appleFont: FontFamily?) {
-    if (appleFont != null) {
-        Text(
-            native, modifier = Modifier.fillMaxSize(), textAlign = TextAlign.Center,
-            style = LocalTextStyle.current.copy(fontFamily = appleFont)
-        )
-    } else if (file != null) {
-        var failed by remember(file) { mutableStateOf(false) }
-        if (failed) Text(native)
-        else AsyncImage(
-            model = "file:///android_asset/openmoji/$file", contentDescription = native,
-            modifier = Modifier.fillMaxSize(), onError = { failed = true }
-        )
-    } else Text(native)
+private fun EmojiGlyph(file: String, native: String) {
+    var failed by remember(file) { mutableStateOf(false) }
+    if (failed) Text(native)
+    else AsyncImage(
+        model = "file:///android_asset/openmoji/$file", contentDescription = native,
+        modifier = Modifier.fillMaxSize(), onError = { failed = true }
+    )
 }
 
 /**
@@ -211,31 +186,27 @@ fun EmojiText(
     val context = LocalContext.current
     val parts = remember(text) { Emoji.split(text)?.takeIf { p -> p.count { it.hex != null } <= 40 } }
     LaunchedEffect(parts != null) { if (parts != null) Emoji.init(context) }
-    val appleFont = remember(context) { Emoji.loadOptionalAppleFont(context) }
-    val resolved = if (parts == null || (!Emoji.ready && appleFont == null)) null else remember(parts, Emoji.ready, appleFont) {
+    val resolved = if (parts == null || !Emoji.ready) null else remember(parts, Emoji.ready) {
         parts.map { it to it.hex?.let { hex -> Emoji.fileFor(hex) } }
     }
-    if (resolved == null || resolved.none { it.first.hex != null && (it.second != null || appleFont != null) }) {
+    if (resolved == null || resolved.none { it.second != null }) {
         Text(
             text, modifier, color = color, fontSize = fontSize, fontWeight = fontWeight,
             maxLines = maxLines, overflow = overflow, style = style
         )
         return
     }
-    val inline = remember(resolved, appleFont) {
-        resolved.mapIndexedNotNull { index, (part, file) ->
-            if (part.hex == null || (file == null && appleFont == null)) null else {
-                "emoji$index" to InlineTextContent(
-                    Placeholder(1.25.em, 1.25.em, PlaceholderVerticalAlign.TextCenter)
-                ) { alt -> EmojiGlyph(file, alt, appleFont) }
-            }
-        }.toMap()
+    val inline = remember(resolved) {
+        resolved.mapNotNull { it.second }.distinct().associate { file ->
+            "e$file" to InlineTextContent(
+                Placeholder(1.25.em, 1.25.em, PlaceholderVerticalAlign.TextCenter)
+            ) { alt -> EmojiGlyph(file, alt) }
+        }
     }
-    val annotated = remember(resolved, appleFont) {
+    val annotated = remember(resolved) {
         buildAnnotatedString {
-            resolved.forEachIndexed { index, (part, file) ->
-                if (part.hex != null && (file != null || appleFont != null)) appendInlineContent("emoji$index", part.text)
-                else append(part.text)
+            for ((part, file) in resolved) {
+                if (file == null) append(part.text) else appendInlineContent("e$file", part.text)
             }
         }
     }
