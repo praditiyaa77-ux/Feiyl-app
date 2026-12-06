@@ -29,7 +29,8 @@ fun deleteForAll(context: Context, t: Dest, doc: DocumentSnapshot, newest: Boole
     val files = listOfNotNull(doc.getString("media"), doc.getString("thumb")).filter { it.isNotEmpty() }
     doc.reference.delete()
         .addOnSuccessListener {
-            if (mine && files.isNotEmpty()) Media.deleteFiles(app, files)
+            // salinan terusan memakai file milik pesan asli, jadi filenya tidak ikut dihapus
+            if (mine && files.isNotEmpty() && doc.getString("fwd") == null) Media.deleteFiles(app, files)
             // supaya isi pesan tidak tertinggal di daftar chat
             if (newest) db.collection(t.collection).document(t.id).update("last", "Pesan dihapus")
         }
