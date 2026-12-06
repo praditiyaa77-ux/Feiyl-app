@@ -20,14 +20,20 @@ val OWNER_EMAILS = setOf("emypedia.id@gmail.com", "praditiyaa6@gmail.com", "prad
 
 
 /**
- * ID numerik akun. Dibuat acak; keunikan dijaga oleh dokumen accountIds di Firestore
- * dan mekanisme retry saat backfill. Email tidak dipakai sebagai sumber ID.
+ * ID numerik akun. Tiga akun owner memakai ID tetap; akun lain memakai ID acak.
+ * ID owner baru hanya dipakai langsung setelah email terverifikasi. Jika belum,
+ * akun mendapat ID sementara dan akan dimigrasikan setelah verifikasi.
  */
 private val accountIdRandom = java.security.SecureRandom()
-fun newAccountId(email: String?): String = (10000000 + accountIdRandom.nextInt(90000000)).toString()
+val OWNER_ACCOUNT_IDS: Map<String, String> = mapOf(
+    "emypedia.id@gmail.com" to "1111",
+    "praditiyaa6@gmail.com" to "2222",
+    "praditiyaa77@gmail.com" to "4444"
+)
 
-/**
- * Belum ada nomor ID owner yang ditetapkan di source project. Biarkan kosong agar
- * akun owner mendapatkan ID numerik acak seperti akun lainnya, bukan ID rekaan.
- */
-val OWNER_ACCOUNT_IDS: Map<String, String> = emptyMap()
+fun newAccountId(email: String?): String {
+    val normalized = email?.trim()?.lowercase().orEmpty()
+    val fixed = OWNER_ACCOUNT_IDS[normalized]
+    if (fixed != null && auth.currentUser?.isEmailVerified == true) return fixed
+    return (10000000 + accountIdRandom.nextInt(90000000)).toString()
+}
