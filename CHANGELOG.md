@@ -1,4 +1,12 @@
-# Feiyl changelog
+# Feiyl App Changelog
+
+## v2.6.1
+- Replaced stacked FAKE / SCAM / AUTHOR chips with compact, outlined Telegram-inspired labels placed directly beside account and channel names.
+- FAKE and SCAM use red outlined labels; AUTHOR uses a blue outlined label.
+- Labels are shown inline in chat headers, chat list, contacts, search results, sender names, personal profile, and channel information.
+- Kept the warning details in profile / channel information, using the app's vector warning icon rather than an emoji glyph.
+- Preserved existing Firestore tag fields and owner-only Tag Manager behavior.
+
 
 ## v2.6.0
 - Refresh visual system toward Telegram iOS: centered navigation bars, softer iOS-like surfaces, rounded shapes, and custom bottom tab bar.
@@ -48,3 +56,11 @@
 - Badge berwarna tampil di profil, daftar chat, pengirim pesan, info channel, dan header percakapan.
 - Migrasi tampilan typo lama SCAME menjadi SCAM.
 - Perbarui Firestore Rules agar hanya tiga email owner terverifikasi yang dapat mengubah field tags.
+
+
+## v2.7.0
+- Redesain beranda dan daftar chat ke arah Telegram iOS.
+- Perbarui tema light/dark, tab bawah, filter chat, bubble, dan composer.
+- Tambahkan emoji picker internal dengan kategori dan grid.
+- Tambahkan dukungan opsional font Apple Emoji dari asset lokal yang disediakan pemilik build; tidak menyertakan artwork/font Apple.
+- Tidak ada perubahan struktur Firestore atau rules.
