@@ -34,22 +34,71 @@ service cloud.firestore {
             && exists(/databases/$(database)/documents/$(col)/$(id)/messages/$(p.id)));
     }
 
-    // pesan teks atau media (foto, video, pesan suara)
+    // pesan teks, media, file, polling, dan artikel
+    function okReply(d) {
+      return !('reply' in d) || (d.reply is map && d.reply.keys().hasOnly(['id', 'from', 'text'])
+        && d.reply.id is string && d.reply.id.size() <= 40
+        && d.reply.from is string && d.reply.from.size() <= 128
+        && d.reply.text is string && d.reply.text.size() <= 100);
+    }
     function okMsg() {
       let d = request.resource.data;
       let t = d.get('type', 'text');
+      let base = ['from', 'text', 'at', 'reply', 'fwd'];
       return d.keys().hasAll(['from', 'text', 'at'])
-        && d.keys().hasOnly(['from', 'text', 'at', 'type', 'media', 'dur', 'w', 'h', 'thumb'])
         && d.from == me()
         && d.text is string && d.text.size() <= 4000
-        && t in ['text', 'image', 'video', 'voice']
-        && (t == 'text'
-            ? d.text.size() > 0 && d.keys().hasOnly(['from', 'text', 'at'])
-            : okFile(d.get('media', ''))
+        && okReply(d)
+        && d.get('fwd', '') is string && d.get('fwd', '').size() <= 64
+        && (
+          (t == 'text' && d.text.size() > 0 && d.keys().hasOnly(base))
+          || (t == 'poll' && d.text.size() > 0 && d.text.size() <= 300
+              && d.keys().hasOnly(base.concat(['type', 'options']))
+              && d.options is list && d.options.size() >= 2 && d.options.size() <= 10)
+          || (t == 'article' && d.text.size() > 0 && d.text.size() <= 120
+              && d.keys().hasOnly(base.concat(['type', 'body']))
+              && d.body is string && d.body.size() > 0 && d.body.size() <= 20000)
+          || (t == 'file'
+              && d.keys().hasOnly(base.concat(['type', 'media', 'name', 'size']))
+              && okFile(d.get('media', ''))
+              && d.name is string && d.name.size() <= 120
+              && d.size is int && d.size >= 0)
+          || (t in ['image', 'video', 'voice']
+              && d.keys().hasOnly(base.concat(['type', 'media', 'dur', 'w', 'h', 'thumb']))
+              && okFile(d.get('media', ''))
               && okPhoto(d.get('thumb', ''))
               && d.get('dur', 0) is int && d.get('dur', 0) >= 0 && d.get('dur', 0) <= 3600
               && d.get('w', 0) is int && d.get('w', 0) >= 0 && d.get('w', 0) <= 10000
-              && d.get('h', 0) is int && d.get('h', 0) >= 0 && d.get('h', 0) <= 10000);
+              && d.get('h', 0) is int && d.get('h', 0) >= 0 && d.get('h', 0) <= 10000)
+        );
+    }
+
+    // ubah pesan: edit oleh pengirim, atau reaksi / suara polling atas nama sendiri
+    function msgChanged() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function onlyMyKey(field) {
+      return msgChanged().hasOnly([field])
+        && request.resource.data[field].diff(resource.data.get(field, {})).affectedKeys().hasOnly([me()]);
+    }
+    function okEdit() {
+      let d = request.resource.data;
+      let t = resource.data.get('type', 'text');
+      return resource.data.from == me() && !('fwd' in resource.data)
+        && d.edited == request.time
+        && d.text is string && d.text.size() > 0
+        && ((t == 'text' && msgChanged().hasOnly(['text', 'edited']) && d.text.size() <= 4000)
+          || (t == 'article' && msgChanged().hasOnly(['text', 'body', 'edited']) && d.text.size() <= 120
+              && d.body is string && d.body.size() > 0 && d.body.size() <= 20000));
+    }
+    function okReaction() {
+      return onlyMyKey('reactions')
+        && (!(me() in request.resource.data.reactions)
+            || request.resource.data.reactions[me()] in ['👍', '❤️', '🔥', '😂', '😮', '😢', '👎']);
+    }
+    function okVote() {
+      return resource.data.get('type', 'text') == 'poll' && onlyMyKey('votes')
+        && (!(me() in request.resource.data.votes)
+            || (request.resource.data.votes[me()] is int && request.resource.data.votes[me()] >= 0
+                && request.resource.data.votes[me()] < resource.data.options.size()));
     }
 
     match /users/{uid} {
@@ -165,6 +214,9 @@ service cloud.firestore {
         allow create: if signedIn()
                     && me() in get(/databases/$(database)/documents/chats/$(chatId)).data.members
                     && okMsg();
+        allow update: if signedIn()
+                    && me() in get(/databases/$(database)/documents/chats/$(chatId)).data.members
+                    && (okEdit() || okReaction() || okVote());
         // hanya pengirim yang boleh menghapus
         allow delete: if signedIn() && resource.data.from == me()
                     && me() in get(/databases/$(database)/documents/chats/$(chatId)).data.members;
@@ -228,6 +280,11 @@ service cloud.firestore {
           && changed().hasOnly(['pin'])
           && !('pin' in request.resource.data)
           && !exists(/databases/$(database)/documents/rooms/$(roomId)/messages/$(resource.data.pin.id)))
+        // status sedang mengetik: hanya kunci milik sendiri
+        || (isMember() && (resource.data.type == 'group' || isOwner())
+          && changed().hasOnly(['typing'])
+          && request.resource.data.typing.diff(resource.data.get('typing', {})).affectedKeys().hasOnly([me()])
+          && request.resource.data.typing[me()] == request.time)
         // anggota group: hanya ringkasan pesan terakhir
         || (isMember() && resource.data.type == 'group'
           && changed().hasOnly(['last', 'lastFrom', 'updatedAt'])
@@ -257,6 +314,9 @@ service cloud.firestore {
           && (room().type == 'group' || room().owner == me())
           && okMsg()
           && request.resource.data.at == request.time;
+        allow update: if signedIn()
+          && me() in room().members
+          && ((okEdit() && (room().type == 'group' || room().owner == me())) || okReaction() || okVote());
         // pengirim, pemilik, atau admin
         allow delete: if signedIn()
           && me() in room().members
