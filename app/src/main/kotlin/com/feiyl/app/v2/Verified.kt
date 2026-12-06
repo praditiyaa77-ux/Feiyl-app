@@ -88,7 +88,17 @@ object Verified {
         status = "Memeriksa..."
         db.collection("verified").document(user.uid).get()
             .addOnSuccessListener { doc ->
-                if (doc.exists()) done(user.uid) else checkMail(context)
+                if (doc.exists()) {
+                    user.reload().addOnSuccessListener {
+                        val fresh = auth.currentUser
+                        if (fresh?.isEmailVerified == true) {
+                            fresh.getIdToken(true).addOnSuccessListener {
+                                assignAccountIdIfMissing(fresh.uid, fresh.email)
+                                done(fresh.uid)
+                            }.addOnFailureListener { done(user.uid) }
+                        } else done(user.uid)
+                    }.addOnFailureListener { done(user.uid) }
+                } else checkMail(context)
             }
             .addOnFailureListener { fail(explain(it)) }
     }
@@ -118,7 +128,10 @@ object Verified {
             } else {
                 // token baru supaya klaim email_verified ikut terbawa
                 fresh.getIdToken(true)
-                    .addOnSuccessListener { write(fresh.uid, 1) }
+                    .addOnSuccessListener {
+                        assignAccountIdIfMissing(fresh.uid, fresh.email)
+                        write(fresh.uid, 1)
+                    }
                     .addOnFailureListener { fail(it.localizedMessage ?: "Gagal memperbarui sesi") }
             }
         }
