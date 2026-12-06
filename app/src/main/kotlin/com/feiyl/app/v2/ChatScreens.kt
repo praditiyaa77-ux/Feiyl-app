@@ -78,7 +78,7 @@ private fun ChatHeader(
         title = {
             Column(Modifier.clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
                 TitleWithBadge(title, verified, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, badge = 16.dp, tags = tags)
-                Text(subtitle, fontSize = 12.sp, lineHeight = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                EmojiText(subtitle, fontSize = 12.sp, lineHeight = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
