@@ -12,5 +12,4 @@ build/
 .idea/
 *.apk
 
-# Diunduh otomatis oleh tools/fetch-fluent-emoji.sh (MIT), tidak perlu di-commit
-app/src/main/assets/openmoji/
+# Font Apple Emoji disimpan di Git LFS (lihat .gitattributes)
