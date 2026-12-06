@@ -35,7 +35,9 @@ import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -579,13 +581,24 @@ private fun formatted(text: String, reveal: Boolean): AnnotatedString = buildAnn
     append(text.substring(last))
 }
 
-/** Teks pesan. Tanpa tanda format, tetap digambar dengan emoji bawaan app. Spoiler dibuka dengan ketuk. */
+/** Teks pesan. Emoji dirender memakai font Apple Color Emoji jika tersedia. Spoiler dibuka dengan ketuk. */
 @Composable
 fun RichText(text: String, onLong: () -> Unit) {
     if (!MARKUP.containsMatchIn(text)) EmojiText(text, fontSize = Prefs.textSize.sp)
     else {
+        val context = LocalContext.current
         var reveal by remember(text) { mutableStateOf(false) }
-        Text(formatted(text, reveal), Modifier.combinedClickable(onClick = { reveal = !reveal }, onLongClick = onLong),
+        var emojiFamily by remember { mutableStateOf<FontFamily?>(null) }
+        LaunchedEffect(text) {
+            if (Emoji.split(text) != null && emojiFamily == null) {
+                emojiFamily = withContext(Dispatchers.IO) { Emoji.loadFontFamily(context) }
+            }
+        }
+        val content = remember(text, reveal, emojiFamily) {
+            val formattedText = formatted(text, reveal)
+            if (emojiFamily != null) Emoji.applyFont(formattedText, emojiFamily!!) else formattedText
+        }
+        Text(content, Modifier.combinedClickable(onClick = { reveal = !reveal }, onLongClick = onLong),
             fontSize = Prefs.textSize.sp)
     }
 }
