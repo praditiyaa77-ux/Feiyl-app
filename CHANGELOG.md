@@ -1,5 +1,19 @@
 # Feiyl App Changelog
 
+## v2.7.2
+- Header chat gaya iOS (nama dan status di tengah, foto di kanan), bar atas lebih ringkas, jarak kosong dirapatkan, keyboard dan panel emoji tidak tampil bersamaan.
+
+## v2.7.1
+- Header chat rata kiri, kolom ketik bentuk pil, panel emoji grid, garis pemisah daftar chat, pengaturan dalam kartu.
+
+## v2.7.0
+- Chat: balas, edit, reaksi, teruskan, polling, artikel, kirim file (maks 25 MB), format teks (**tebal**, __miring__, ~~coret~~, `kode`, ||spoiler||).
+- Pesan Tersimpan, status mengetik, draf, cari di chat, pemisah tanggal.
+- Daftar chat: pin chat, filter Belum dibaca. Tab Berita (feed channel).
+- Pengaturan: ukuran teks, sudut gelembung, warna aksen, latar chat, Enter untuk kirim, sembunyikan terakhir dilihat.
+- WAJIB: publish firestore.rules baru dan update server (kirim file).
+- Catatan: menghapus pesan asli "untuk semua" juga membuat media pada salinan terusannya tidak bisa dibuka.
+
 ## v2.6.1
 - Replaced stacked FAKE / SCAM / AUTHOR chips with compact, outlined Telegram-inspired labels placed directly beside account and channel names.
 - FAKE and SCAM use red outlined labels; AUTHOR uses a blue outlined label.
@@ -56,11 +70,3 @@
 - Badge berwarna tampil di profil, daftar chat, pengirim pesan, info channel, dan header percakapan.
 - Migrasi tampilan typo lama SCAME menjadi SCAM.
 - Perbarui Firestore Rules agar hanya tiga email owner terverifikasi yang dapat mengubah field tags.
-
-
-## v2.7.0
-- Redesain beranda dan daftar chat ke arah Telegram iOS.
-- Perbarui tema light/dark, tab bawah, filter chat, bubble, dan composer.
-- Tambahkan emoji picker internal dengan kategori dan grid.
-- Tambahkan dukungan opsional font Apple Emoji dari asset lokal yang disediakan pemilik build; tidak menyertakan artwork/font Apple.
-- Tidak ada perubahan struktur Firestore atau rules.
