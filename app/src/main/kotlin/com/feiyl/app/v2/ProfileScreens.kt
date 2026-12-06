@@ -52,6 +52,7 @@ fun ProfileScreen(nav: Nav, me: User, uid: String) {
             InfoItem("Username", "@" + value.username) { context.copy("Username", "@" + value.username) }
             InfoItem("ID akun (ketuk untuk salin)", value.accountId.ifBlank { uid }) { context.copy("ID", value.accountId.ifBlank { uid }) }
             TagBadges(value.tags, Modifier.padding(vertical = 8.dp))
+            TagWarnings(value.tags, Modifier.fillMaxWidth().padding(vertical = 4.dp))
             if (value.about.isNotEmpty()) InfoItem("Bio", value.about, null)
             if (uid != me.id) {
                 Spacer(Modifier.height(12.dp))
@@ -199,6 +200,7 @@ fun RoomInfoScreen(nav: Nav, me: User, roomId: String) {
                     Spacer(Modifier.height(10.dp))
                     Text(room.title, style = MaterialTheme.typography.headlineSmall)
                     TagBadges(room.tags, Modifier.padding(top = 6.dp))
+                    TagWarnings(room.tags, Modifier.fillMaxWidth().padding(top = 10.dp))
                     Text("${room.kind} · ${room.countLabel}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (owner) PhotoButtons(
                         room.photo.isNotEmpty(), { Media.setRoomPhoto(context, roomId, it) },
