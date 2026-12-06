@@ -15,8 +15,9 @@
 ## Build APK
 1. Upload seluruh isi ZIP ke repository GitHub (replace source lama).
 2. Pastikan secret `GOOGLE_SERVICES_JSON`, `FEIYL_KEYSTORE_B64`, dan `FEIYL_KEYSTORE_PASSWORD` sudah tersedia sesuai workflow.
-3. Jalankan Actions → Build Feiyl APK → Run workflow.
-4. Unduh artifact `feiyl-apk` setelah workflow berhasil.
+3. Pastikan file `app/src/main/assets/fonts/AppleColorEmoji-Linux.ttf` ikut ter-commit. File font memakai Git LFS; aktifkan Git LFS dan pastikan file tersimpan sebagai objek LFS, bukan pointer teks.
+4. Jalankan Actions → Build Feiyl APK → Run workflow.
+5. Unduh artifact `feiyl-apk` setelah workflow berhasil.
 
 Catatan: emoji di dalam pesan dan emoji picker internal tetap berupa emoji. Yang diganti ke vector adalah ikon antarmuka aplikasi. Keyboard sistem Android (misalnya Gboard) tetap dikendalikan aplikasi keyboard yang dipilih pengguna.
 
@@ -38,10 +39,8 @@ Catatan: emoji di dalam pesan dan emoji picker internal tetap berupa emoji. Yang
 Firebase Console -> Firestore Database -> Rules -> tempel isi `firestore.rules` -> Publish.
 
 ## C. Build APK
-GitHub -> Actions -> "Build Feiyl APK" -> Run workflow. Workflow mengunduh Fluent Emoji otomatis dan
-memasukkannya ke APK. Kalau gagal di langkah "kunci tanda tangan", berarti secret belum diisi.
-Build di PC/Android Studio: jalankan dulu `bash tools/fetch-fluent-emoji.sh`, simpan keystore di `app/`,
-dan set `FEIYL_KEYSTORE_PASSWORD` di `~/.gradle/gradle.properties`.
+GitHub -> Actions -> "Build Feiyl APK" -> Run workflow. Workflow mengambil font Apple Emoji dari Git LFS dan memasukkannya ke APK. Kalau gagal di langkah "kunci tanda tangan", berarti secret belum diisi.
+Build di PC/Android Studio: pastikan Git LFS sudah menarik file font ke `app/src/main/assets/fonts/`, simpan keystore di `app/`, dan set `FEIYL_KEYSTORE_PASSWORD` di `~/.gradle/gradle.properties`.
 
 ## D. Aktifkan centang biru owner
 1. Install APK, login dengan email owner (emypedia.id@gmail.com / praditiyaa6@gmail.com).
