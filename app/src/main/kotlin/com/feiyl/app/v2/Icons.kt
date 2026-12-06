@@ -17,7 +17,7 @@ import kotlin.math.sin
 
 /**
  * Ikon FUNGSIONAL buatan sendiri (ImageVector). Tidak ada emoji Unicode di sini.
- * Artwork emoji ada di Emoji.kt, sengaja dipisah supaya keduanya tidak saling mengganggu.
+ * Renderer glyph emoji ada di Emoji.kt, sengaja dipisah supaya keduanya tidak saling mengganggu.
  */
 object FeiylIcons {
     private fun build(name: String, block: ImageVector.Builder.() -> Unit): ImageVector =
