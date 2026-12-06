@@ -1,4 +1,4 @@
-# Feiyl v2.6.0
+# Feiyl v2.7.0
 
 ## Perubahan v2.6
 - Tampilan utama diperbarui ke arah Telegram iOS: top bar rata tengah, tab bawah custom, surface lebih lembut, dan sudut komponen lebih halus.
@@ -78,3 +78,24 @@ Penting: jangan hanya memperbarui APK. Firestore Rules terbaru wajib dipublish a
 | praditiyaa77@gmail.com | 4444 |
 
 Setelah memperbarui aplikasi, publish `firestore.rules` dari ZIP ini ke Firebase Console > Firestore Database > Rules. Login dengan masing-masing akun owner dan pastikan email Firebase sudah diverifikasi. Aplikasi akan mengganti ID numerik lama milik owner menjadi ID tetap secara otomatis. Akun biasa tetap memakai ID acak. Jika salah satu ID khusus sudah terpakai oleh akun lain di koleksi `accountIds`, migrasi akun owner tersebut akan ditolak dan perlu pemeriksaan manual di Firestore.
+
+
+## v2.6.1 — label tag di samping nama
+Tag FAKE, SCAM, dan AUTHOR sekarang dirender sebagai label outline ringkas tepat di samping nama, mengikuti pola label Telegram. FAKE/SCAM berwarna merah dan AUTHOR biru. Label diterapkan di daftar chat, header chat, pesan grup yang menampilkan nama pengirim, kontak, pencarian, profil pengguna, serta info channel. Detail peringatan tetap ditampilkan pada halaman informasi profil/channel. Tidak ada perubahan struktur koleksi atau field Firestore; gunakan rules yang sudah dipakai pada v2.6.0.
+
+
+## v2.7.0 — iOS-inspired UI dan emoji picker
+- Beranda chat memakai judul besar, tombol cari/tulis, segmented filter, bar navigasi bawah, dan pemisah daftar yang lebih mendekati Telegram iOS.
+- Bubble pesan, composer, warna light/dark, dan header dibuat lebih konsisten dengan gaya iOS.
+- Emoji picker internal memakai bottom sheet, kategori, grid, dan pencarian emoji yang bisa dipilih untuk dimasukkan ke pesan. Keyboard sistem (Gboard, dll.) tetap tidak diganti.
+- Semua ikon fungsi tetap menggunakan ImageVector/SVG-style vector; emoji hanya untuk konten.
+- ID owner tetap: 1111, 2222, 4444. Tidak ada perubahan skema Firestore, sehingga Firestore Rules tidak perlu diganti.
+
+### Font Apple Emoji (opsional)
+Source menyediakan titik integrasi opsional untuk file `app/src/main/assets/fonts/AppleColorEmoji.ttf`, tetapi tidak menyertakan font/artwork Apple. Repository `samuelngs/apple-emoji-ttf` memberi lisensi MIT pada kode konversinya, bukan pada artwork/font Apple. File TTF hasil build repository tersebut ditujukan untuk Linux/Windows; kompatibilitas Android harus diuji pada perangkat target. Jika font tidak ada atau gagal dibaca, Feiyl memakai Fluent Emoji lokal dan fallback emoji sistem. Lihat `app/src/main/assets/fonts/README.txt`.
+
+### Build
+1. Upload seluruh isi ZIP ke repository GitHub (replace source lama).
+2. Pertahankan `GOOGLE_SERVICES_JSON`, `FEIYL_KEYSTORE_B64`, `FEIYL_KEYSTORE_PASSWORD`, dan `FEIYL_KEY_PASSWORD` di GitHub Secrets.
+3. Jalankan Actions → Build Feiyl APK.
+4. ZIP ini sudah diperiksa struktur dan file-nya; kompilasi Gradle tetap perlu diverifikasi oleh GitHub Actions.
