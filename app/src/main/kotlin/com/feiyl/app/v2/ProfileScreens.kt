@@ -45,13 +45,12 @@ fun ProfileScreen(nav: Nav, me: User, uid: String) {
             Avatar(uid, value.title, 96.dp, value.photo, onClick = if (value.photo.isNotEmpty()) ({ viewPhoto = true }) else null)
             Spacer(Modifier.height(10.dp))
             TitleWithBadge(
-                value.title, verifiedOf(uid), style = MaterialTheme.typography.headlineSmall, badge = 22.dp
+                value.title, verifiedOf(uid), style = MaterialTheme.typography.headlineSmall, badge = 22.dp, tags = value.tags
             )
             Text(statusText(value), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
             InfoItem("Username", "@" + value.username) { context.copy("Username", "@" + value.username) }
             InfoItem("ID akun (ketuk untuk salin)", value.accountId.ifBlank { uid }) { context.copy("ID", value.accountId.ifBlank { uid }) }
-            TagBadges(value.tags, Modifier.padding(vertical = 8.dp))
             TagWarnings(value.tags, Modifier.fillMaxWidth().padding(vertical = 4.dp))
             if (value.about.isNotEmpty()) InfoItem("Bio", value.about, null)
             if (uid != me.id) {
@@ -198,8 +197,7 @@ fun RoomInfoScreen(nav: Nav, me: User, roomId: String) {
                     if (Media.pending > 0) LinearProgressIndicator(Modifier.fillMaxWidth())
                     Avatar(room.id, room.title, 96.dp, room.photo, onClick = if (room.photo.isNotEmpty()) ({ viewPhoto = true }) else null)
                     Spacer(Modifier.height(10.dp))
-                    Text(room.title, style = MaterialTheme.typography.headlineSmall)
-                    TagBadges(room.tags, Modifier.padding(top = 6.dp))
+                    TitleWithBadge(room.title, false, style = MaterialTheme.typography.headlineSmall, tags = room.tags)
                     TagWarnings(room.tags, Modifier.fillMaxWidth().padding(top = 10.dp))
                     Text("${room.kind} · ${room.countLabel}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (owner) PhotoButtons(
@@ -243,7 +241,7 @@ fun RoomInfoScreen(nav: Nav, me: User, roomId: String) {
                 val role = when { id == room.owner -> "pemilik"; id in room.admins -> "admin"; else -> "" }
                 Row2(
                     id, user?.title ?: "...", if (user == null) "" else "@" + user.username, role,
-                    photo = user?.photo ?: "", verified = verifiedOf(id)
+                    photo = user?.photo ?: "", verified = verifiedOf(id), tags = user?.tags ?: emptyList()
                 ) {
                     if (owner && id != me.id) removing = id else nav.go(Screen.Profile(id))
                 }
