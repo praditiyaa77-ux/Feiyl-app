@@ -17,6 +17,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -386,18 +388,99 @@ fun ArticleReader(doc: DocumentSnapshot, onClose: () -> Unit) {
                     val author = userOf(doc.getString("from") ?: "")?.title ?: ""
                     Text("$author  ${dayLabel(doc.time("at"))}", color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 8.dp))
-                    (doc.getString("body") ?: "").split("\n").forEach { line ->
-                        when {
-                            line.startsWith("# ") -> Text(line.drop(2), style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
-                            line.startsWith("> ") -> Row(Modifier.padding(vertical = 4.dp).height(IntrinsicSize.Min)) {
-                                Box(Modifier.width(3.dp).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
-                                Text(formatted(line.drop(2), true), Modifier.padding(start = 10.dp), fontStyle = FontStyle.Italic)
-                            }
-                            line.startsWith("- ") -> Text(formatted("•  " + line.drop(2), true), Modifier.padding(vertical = 2.dp))
-                            else -> Text(formatted(line, true), Modifier.padding(vertical = 3.dp), fontSize = (Prefs.textSize + 1).sp)
-                        }
-                    }
+                    ArticleBody((doc.getString("body") ?: "").split("\n"))
+                }
+            }
+        }
+    }
+}
+
+/** Gambar isi artikel per blok. Blok toggle: baris ">> Judul", isinya, lalu baris "<<". */
+@Composable
+private fun ArticleBody(lines: List<String>) {
+    var i = 0
+    while (i < lines.size) {
+        val line = lines[i]
+        if (line.startsWith(">> ")) {
+            var end = i + 1
+            while (end < lines.size && lines[end].trim() != "<<") end++
+            ToggleBlock(line.drop(3), lines.subList(i + 1, end))
+            i = end + 1
+        } else if (line.startsWith("|")) {
+            var end = i
+            while (end < lines.size && lines[end].startsWith("|")) end++
+            TableBlock(lines.subList(i, end))
+            i = end
+        } else {
+            ArticleLine(line)
+            i++
+        }
+    }
+}
+
+@Composable
+private fun ArticleLine(line: String) {
+    when {
+        line.startsWith("# ") -> Heading(line.drop(2), 24)
+        line.startsWith("## ") -> Heading(line.drop(3), 20)
+        line.startsWith("### ") -> Heading(line.drop(4), 17)
+        line.startsWith("- [ ] ") -> CheckLine(line.drop(6), false)
+        line.startsWith("- [x] ", true) -> CheckLine(line.drop(6), true)
+        line.startsWith("> ") -> Row(Modifier.padding(vertical = 4.dp).height(IntrinsicSize.Min)) {
+            Box(Modifier.width(3.dp).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
+            Text(formatted(line.drop(2), true), Modifier.padding(start = 10.dp), fontStyle = FontStyle.Italic)
+        }
+        line.startsWith("- ") -> Text(formatted("•  " + line.drop(2), true), Modifier.padding(vertical = 2.dp))
+        line.trim() == "---" -> HorizontalDivider(Modifier.padding(vertical = 10.dp))
+        else -> Text(formatted(line, true), Modifier.padding(vertical = 3.dp), fontSize = (Prefs.textSize + 1).sp)
+    }
+}
+
+@Composable
+private fun Heading(text: String, size: Int) {
+    Text(formatted(text, true), Modifier.padding(top = 10.dp, bottom = 4.dp), fontSize = size.sp,
+        lineHeight = (size + 6).sp, fontWeight = FontWeight.Bold)
+}
+
+/** Centang oleh pembaca hanya berlaku selama artikel terbuka, tidak disimpan. */
+@Composable
+private fun CheckLine(text: String, initial: Boolean) {
+    var done by remember(text, initial) { mutableStateOf(initial) }
+    Row(Modifier.fillMaxWidth().clickable { done = !done }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(done, null)
+        Text(formatted(text, true), Modifier.padding(start = 8.dp),
+            textDecoration = if (done) TextDecoration.LineThrough else null)
+    }
+}
+
+@Composable
+private fun ToggleBlock(title: String, content: List<String>) {
+    var open by remember(title) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth()) {
+        Text(formatted((if (open) "▼  " else "▶  ") + title, true),
+            Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 8.dp), fontWeight = FontWeight.SemiBold)
+        if (open) Column(Modifier.padding(start = 20.dp)) { content.forEach { ArticleLine(it) } }
+    }
+}
+
+/** Baris pertama jadi judul kolom; baris pemisah seperti |---|---| dilewati. Maks 8 kolom. */
+@Composable
+private fun TableBlock(lines: List<String>) {
+    val rows = lines.map { line -> line.trim().removePrefix("|").removeSuffix("|").split("|").map { it.trim() } }
+        .filterNot { cells -> cells.all { it.isNotEmpty() && it.all { c -> c == '-' || c == ':' } } }
+    val columns = minOf(rows.maxOfOrNull { it.size } ?: 0, 8)
+    val border = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+    Column(Modifier.padding(vertical = 8.dp).horizontalScroll(rememberScrollState())) {
+        rows.forEachIndexed { index, cells ->
+            Row(Modifier.height(IntrinsicSize.Min)) {
+                repeat(columns) { column ->
+                    Text(
+                        formatted(cells.getOrElse(column) { "" }, true),
+                        Modifier.width(120.dp).fillMaxHeight()
+                            .background(if (index == 0) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
+                            .border(0.5.dp, border).padding(8.dp),
+                        fontWeight = if (index == 0) FontWeight.Bold else null, fontSize = 14.sp
+                    )
                 }
             }
         }
@@ -407,20 +490,69 @@ fun ArticleReader(doc: DocumentSnapshot, onClose: () -> Unit) {
 @Composable
 fun ArticleEditor(initialTitle: String, initialBody: String, onClose: () -> Unit, onDone: (String, String) -> Unit) {
     var title by remember { mutableStateOf(initialTitle) }
-    var body by remember { mutableStateOf(initialBody) }
+    var field by remember { mutableStateOf(TextFieldValue(initialBody)) }
+    val body = field.text
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
             Column {
                 BackBar("Tulis artikel", onClose)
                 Column(Modifier.verticalScroll(rememberScrollState()).imePadding().padding(16.dp)) {
                     OutlinedTextField(title, { title = it.take(120) }, Modifier.fillMaxWidth(), label = { Text("Judul") })
-                    OutlinedTextField(body, { body = it.take(20000) }, Modifier.fillMaxWidth().heightIn(min = 240.dp),
+                    FormatBar(field) { if (it.text.length <= 20000) field = it }
+                    OutlinedTextField(field, { if (it.text.length <= 20000) field = it }, Modifier.fillMaxWidth().heightIn(min = 240.dp),
                         label = { Text("Isi") },
-                        supportingText = { Text("# judul bagian, > kutipan, - daftar, **tebal**, __miring__") })
+                        supportingText = { Text("Pakai tombol di atas untuk format, tabel, toggle, dan checklist") })
                     Button({ onDone(title.trim(), body.trim()) }, Modifier.fillMaxWidth().padding(top = 12.dp),
                         enabled = title.isNotBlank() && body.isNotBlank()) { Text("Terbitkan") }
                 }
             }
+        }
+    }
+}
+
+// ---------- tombol format cepat ----------
+
+/** Apit teks terpilih dengan tanda format; tanpa pilihan, kursor ditaruh di antara tanda. */
+private fun wrap(value: TextFieldValue, mark: String): TextFieldValue {
+    val start = value.selection.min
+    val end = value.selection.max
+    val text = value.text.substring(0, start) + mark + value.text.substring(start, end) + mark + value.text.substring(end)
+    return TextFieldValue(text, TextRange(start + mark.length, end + mark.length))
+}
+
+/** Pasang tanda di awal baris tempat kursor berada. */
+private fun prefixLine(value: TextFieldValue, mark: String): TextFieldValue {
+    val cursor = value.selection.min
+    val start = value.text.substring(0, cursor).lastIndexOf('\n') + 1
+    val text = value.text.substring(0, start) + mark + value.text.substring(start)
+    return TextFieldValue(text, TextRange(value.selection.min + mark.length, value.selection.max + mark.length))
+}
+
+/** Sisipkan blok di baris tersendiri pada posisi kursor. */
+private fun insertBlock(value: TextFieldValue, block: String): TextFieldValue {
+    val cursor = value.selection.max
+    val before = value.text.substring(0, cursor)
+    val head = if (before.isEmpty() || before.endsWith("\n")) before else before + "\n"
+    val done = head + block + "\n"
+    return TextFieldValue(done + value.text.substring(cursor), TextRange(done.length))
+}
+
+@Composable
+private fun FormatBar(value: TextFieldValue, onChange: (TextFieldValue) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp).horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf("Tebal" to "**", "Miring" to "__", "Coret" to "~~", "Kode" to "`", "Spoiler" to "||").forEach { (label, mark) ->
+            AssistChip({ onChange(wrap(value, mark)) }, { Text(label) })
+        }
+        listOf(
+            "Tabel" to "| Kolom 1 | Kolom 2 |\n|---|---|\n| isi | isi |",
+            "Toggle" to ">> Judul toggle\nIsi tersembunyi\n<<",
+            "Pemisah" to "---"
+        ).forEach { (label, block) ->
+            AssistChip({ onChange(insertBlock(value, block)) }, { Text(label) })
+        }
+        listOf("Judul" to "# ", "Subjudul" to "## ", "Judul kecil" to "### ", "Checklist" to "- [ ] ", "Kutipan" to "> ", "Daftar" to "- ").forEach { (label, mark) ->
+            AssistChip({ onChange(prefixLine(value, mark)) }, { Text(label) })
         }
     }
 }
