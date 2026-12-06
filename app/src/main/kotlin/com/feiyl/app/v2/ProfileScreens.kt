@@ -47,7 +47,7 @@ fun ProfileScreen(nav: Nav, me: User, uid: String) {
             TitleWithBadge(
                 value.title, verifiedOf(uid), style = MaterialTheme.typography.headlineSmall, badge = 22.dp, tags = value.tags
             )
-            Text(statusText(value), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            EmojiText(statusText(value), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
             InfoItem("Username", "@" + value.username) { context.copy("Username", "@" + value.username) }
             InfoItem("ID akun (ketuk untuk salin)", value.accountId.ifBlank { uid }) { context.copy("ID", value.accountId.ifBlank { uid }) }
