@@ -1,3 +1,27 @@
+# Feiyl v2.6.0
+
+## Perubahan v2.6
+- Tampilan utama diperbarui ke arah Telegram iOS: top bar rata tengah, tab bawah custom, surface lebih lembut, dan sudut komponen lebih halus.
+- Ikon navigasi dan peringatan menggunakan vector drawable/ImageVector, bukan karakter emoji. Emoji di pesan tetap didukung.
+- Tag SCAM, FAKE, dan AUTHOR otomatis menampilkan keterangan pada profil sendiri, profil pengguna lain, dan informasi channel. Bio asli tidak ditimpa.
+- SCAM dan FAKE menggunakan teks peringatan; AUTHOR menggunakan keterangan kreator/penulis.
+- Tag tetap dikelola oleh tiga owner Feiyl terverifikasi.
+
+## ID owner
+- emypedia.id@gmail.com = 1111
+- praditiyaa6@gmail.com = 2222
+- praditiyaa77@gmail.com = 4444
+
+## Build APK
+1. Upload seluruh isi ZIP ke repository GitHub (replace source lama).
+2. Pastikan secret `GOOGLE_SERVICES_JSON`, `FEIYL_KEYSTORE_B64`, dan `FEIYL_KEYSTORE_PASSWORD` sudah tersedia sesuai workflow.
+3. Jalankan Actions → Build Feiyl APK → Run workflow.
+4. Unduh artifact `feiyl-apk` setelah workflow berhasil.
+
+Catatan: emoji di dalam pesan dan emoji picker internal tetap berupa emoji. Yang diganti ke vector adalah ikon antarmuka aplikasi. Keyboard sistem Android (misalnya Gboard) tetap dikendalikan aplikasi keyboard yang dipilih pengguna.
+
+---
+
 # Panduan pasang Feiyl 2.4 (langkah demi langkah)
 
 ## A. Amankan kunci tanda tangan (sekali saja)
@@ -43,3 +67,14 @@ install ulang (akun, chat, dan media aman karena ada di Firebase/server; hanya p
 5. Tag yang tersedia: FAKE (merah), SCAM (oranye), AUTHOR (biru). Tag akun dan channel disimpan terpisah.
 
 Penting: jangan hanya memperbarui APK. Firestore Rules terbaru wajib dipublish agar perubahan tag aman dan berfungsi. Backend media `feiyl-server-v2.3` tidak perlu diubah untuk fitur ini.
+
+
+## ID tetap untuk akun owner (v2.5.2)
+
+| Email | ID akun |
+|---|---:|
+| emypedia.id@gmail.com | 1111 |
+| praditiyaa6@gmail.com | 2222 |
+| praditiyaa77@gmail.com | 4444 |
+
+Setelah memperbarui aplikasi, publish `firestore.rules` dari ZIP ini ke Firebase Console > Firestore Database > Rules. Login dengan masing-masing akun owner dan pastikan email Firebase sudah diverifikasi. Aplikasi akan mengganti ID numerik lama milik owner menjadi ID tetap secara otomatis. Akun biasa tetap memakai ID acak. Jika salah satu ID khusus sudah terpakai oleh akun lain di koleksi `accountIds`, migrasi akun owner tersebut akan ditolak dan perlu pemeriksaan manual di Firestore.
