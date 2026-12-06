@@ -1,3 +1,18 @@
+# Feiyl changelog
+
+## v2.6.0
+- Refresh visual system toward Telegram iOS: centered navigation bars, softer iOS-like surfaces, rounded shapes, and custom bottom tab bar.
+- Added custom Compose vector icons for navigation and warning indicators; no emoji glyphs are used as UI icons.
+- Added automatic SCAM, FAKE, and AUTHOR information notices on personal profiles (including own profile) and channel information.
+- Kept the original biography intact; notices are rendered separately from the user's bio.
+- Kept owner ID mapping: 1111 / 2222 / 4444 and existing Firebase/Firestore data model.
+
+## v2.5.2
+- Menetapkan ID owner: emypedia.id@gmail.com = 1111, praditiyaa6@gmail.com = 2222, praditiyaa77@gmail.com = 4444.
+- Akun owner lama dimigrasikan otomatis setelah email Firebase terverifikasi.
+- Akun non-owner tetap menggunakan ID numerik acak.
+- Firestore Rules membatasi pembuatan ID khusus hanya untuk owner yang cocok dan mengizinkan migrasi alias ID lama milik owner.
+
 ## 2.4 (versionCode 6)
 - Profil dirapikan dengan hierarki ala Telegram/iOS, kartu informasi rounded, ID numerik, dan tag profil.
 - ID owner: 1111 (emypedia.id@gmail.com), 2222 (praditiyaa6@gmail.com), 1122 (praditiyaa77@gmail.com).
