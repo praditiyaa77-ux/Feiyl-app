@@ -1,11 +1,4 @@
-package com.feiyl.app.v2
-
-import android.content.Context
-import android.os.Handler
-import android.os.Looper
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.foundation.text.appendInlineContent
+import android.graphics.Typeface
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,65 +10,56 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.Placeholder
-import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.em
-import coil.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
- * ARTWORK emoji = Fluent Emoji 3D dari Microsoft (MIT), dibundel LOKAL di APK
- * (folder assets/openmoji, diisi oleh tools/fetch-fluent-emoji.sh saat build). Tidak ada gambar emoji
- * yang diambil dari internet/VPS. Teks emoji asli tetap disimpan apa adanya di Firestore; yang
- * diganti hanya cara menggambarnya di layar. Terpisah dari ikon fungsional di Icons.kt.
- *
- * Kalau aset belum dibundel, atau satu emoji tidak ada di Fluent Emoji, otomatis dipakai emoji sistem.
+ * Emoji Unicode tetap disimpan apa adanya di Firestore. Rendering glyph emoji memakai
+ * Apple Color Emoji TTF lokal; ikon antarmuka tetap ImageVector/SVG dan tidak disentuh.
+ * Jika font gagal dimuat atau glyph tidak tersedia, Android memakai fallback font sistem.
  */
 object Emoji {
     class Part(val text: String, val hex: String?)
 
-    private const val DIR = "openmoji"
-    private var index: Map<String, String> = emptyMap()
-    private var tried = false
+    @Volatile private var cachedFontFamily: FontFamily? = null
+    @Volatile private var fontLoadAttempted = false
 
-    /** true setelah daftar aset Fluent Emoji terbaca dan tidak kosong. */
-    var ready by mutableStateOf(false)
-        private set
-
-    /** Baca daftar nama file aset sekali saja (di thread terpisah), lalu simpan sebagai peta kode -> nama file. */
-    fun init(context: Context) {
-        if (tried) return
-        tried = true
-        val assets = context.applicationContext.assets
-        Thread {
-            val map = HashMap<String, String>()
-            try {
-                assets.list(DIR)?.forEach { name ->
-                    if (name.endsWith(".png", ignoreCase = true)) {
-                        // Nama file Fluent berbasis kode Unicode; samakan formatnya
-                        val key = name.dropLast(4).lowercase().split('-').filter { it != "fe0f" }
-                            .joinToString("-") { it.trimStart('0').ifEmpty { "0" } }
-                        map.putIfAbsent(key, name)
-                    }
-                }
-            } catch (_: Exception) {
+    /** Font besar dimuat sekali saja dan dipanggil dari dispatcher IO. */
+    fun loadFontFamily(context: android.content.Context): FontFamily? {
+        if (fontLoadAttempted) return cachedFontFamily
+        synchronized(this) {
+            if (!fontLoadAttempted) {
+                cachedFontFamily = runCatching {
+                    FontFamily(Typeface.createFromAsset(context.applicationContext.assets, "fonts/AppleColorEmoji-Linux.ttf"))
+                }.getOrNull()
+                fontLoadAttempted = true
             }
-            Handler(Looper.getMainLooper()).post {
-                index = map
-                ready = map.isNotEmpty()
-            }
-        }.start()
+        }
+        return cachedFontFamily
     }
 
-    /** Nama file aset untuk satu emoji; kalau varian skin tone tidak ada, pakai versi dasar. null = pakai emoji sistem. */
-    fun fileFor(hex: String): String? {
-        index[hex]?.let { return it }
-        val plain = hex.split('-').filter { (it.toIntOrNull(16) ?: 0) !in 0x1F3FB..0x1F3FF }.joinToString("-")
-        return index[plain]
+    /** Tambahkan font emoji pada teks hasil format tanpa menghapus style bold/italic/spoiler. */
+    fun applyFont(text: AnnotatedString, family: FontFamily): AnnotatedString {
+        val parts = split(text.text) ?: return text
+        val builder = AnnotatedString.Builder(text)
+        var offset = 0
+        parts.forEach { part ->
+            val end = offset + part.text.length
+            if (part.hex != null && end > offset) {
+                builder.addStyle(SpanStyle(fontFamily = family), offset, end)
+            }
+            offset = end
+        }
+        return builder.toAnnotatedString()
     }
 
     // ---- pemotong teks -> potongan teks biasa + emoji ----
@@ -163,55 +147,41 @@ object Emoji {
     }
 }
 
-@Composable
-private fun EmojiGlyph(file: String, native: String) {
-    var failed by remember(file) { mutableStateOf(false) }
-    if (failed) Text(native)
-    else AsyncImage(
-        model = "file:///android_asset/openmoji/$file", contentDescription = native,
-        modifier = Modifier.fillMaxSize(), onError = { failed = true }
-    )
-}
-
-/**
- * Pengganti Text() untuk teks yang mungkin berisi emoji. Tanpa emoji (atau aset Fluent Emoji belum ada)
- * hasilnya sama persis dengan Text() biasa. Maks 40 emoji per teks supaya bubble tetap ringan.
- */
+/** Text() dengan Apple Color Emoji hanya pada rentang emoji; teks biasa tetap memakai style asal. */
 @Composable
 fun EmojiText(
     text: String, modifier: Modifier = Modifier, fontSize: TextUnit = TextUnit.Unspecified,
     color: Color = Color.Unspecified, fontWeight: FontWeight? = null, maxLines: Int = Int.MAX_VALUE,
-    overflow: TextOverflow = TextOverflow.Clip, style: TextStyle = LocalTextStyle.current
+    overflow: TextOverflow = TextOverflow.Clip, style: TextStyle = LocalTextStyle.current,
+    lineHeight: TextUnit = TextUnit.Unspecified
 ) {
     val context = LocalContext.current
     val parts = remember(text) { Emoji.split(text)?.takeIf { p -> p.count { it.hex != null } <= 40 } }
-    LaunchedEffect(parts != null) { if (parts != null) Emoji.init(context) }
-    val resolved = if (parts == null || !Emoji.ready) null else remember(parts, Emoji.ready) {
-        parts.map { it to it.hex?.let { hex -> Emoji.fileFor(hex) } }
+    var appleEmojiFamily by remember { mutableStateOf<FontFamily?>(null) }
+    LaunchedEffect(parts != null) {
+        if (parts != null && appleEmojiFamily == null) {
+            appleEmojiFamily = withContext(Dispatchers.IO) { Emoji.loadFontFamily(context) }
+        }
     }
-    if (resolved == null || resolved.none { it.second != null }) {
+
+    if (parts == null || appleEmojiFamily == null) {
         Text(
             text, modifier, color = color, fontSize = fontSize, fontWeight = fontWeight,
-            maxLines = maxLines, overflow = overflow, style = style
+            maxLines = maxLines, overflow = overflow, style = style, lineHeight = lineHeight
         )
         return
     }
-    val inline = remember(resolved) {
-        resolved.mapNotNull { it.second }.distinct().associate { file ->
-            "e$file" to InlineTextContent(
-                Placeholder(1.25.em, 1.25.em, PlaceholderVerticalAlign.TextCenter)
-            ) { alt -> EmojiGlyph(file, alt) }
-        }
-    }
-    val annotated = remember(resolved) {
+
+    val annotated = remember(parts, appleEmojiFamily) {
         buildAnnotatedString {
-            for ((part, file) in resolved) {
-                if (file == null) append(part.text) else appendInlineContent("e$file", part.text)
+            parts.forEach { part ->
+                if (part.hex == null) append(part.text)
+                else withStyle(SpanStyle(fontFamily = appleEmojiFamily)) { append(part.text) }
             }
         }
     }
     Text(
         annotated, modifier, color = color, fontSize = fontSize, fontWeight = fontWeight,
-        maxLines = maxLines, overflow = overflow, inlineContent = inline, style = style
+        maxLines = maxLines, overflow = overflow, style = style, lineHeight = lineHeight
     )
 }
